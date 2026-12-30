@@ -8,7 +8,7 @@ Afficher la liste et le détail des alertes candidates dans le dashboard Vue, av
 
 - Écran liste `/alerts` : zone, épisode, observation, qualification, abonnés évalués, abonnés en anomalie, proportion anormale, dates, version de configuration.
 - Filtre simple par `status`, déjà supporté par `GET /operator/alerts`.
-- Écran détail `/alerts/:id` : preuve agrégée de l'observation la plus récente, historique complet des observations, journal `alert_events` sans transition identique, provenance de zone sans répétition.
+- Écran détail `/alerts/:id` : preuve agrégée de l'observation la plus récente, historique complet des observations, journal `alert_events` sans transition identique. L'avertissement de zone déclarée reste dans `AlertNotices`.
 - Libellés français pour les codes API, avec repli lisible pour une valeur inconnue.
 - Dates ISO UTC affichées en heure d'Abidjan (UTC).
 - Boutons Confirmer / Rejeter visibles seulement selon `alerts.confirm` et `alerts.reject`. L'analyste reste en lecture seule.

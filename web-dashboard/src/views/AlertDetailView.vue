@@ -181,10 +181,6 @@ onMounted(() => {
             <dd>{{ alert.zone_code ?? alert.zone_id ?? 'zone inconnue' }}</dd>
           </div>
           <div>
-            <dt>Provenance de zone</dt>
-            <dd>{{ alert.zone_limit_label }}</dd>
-          </div>
-          <div>
             <dt>Épisode</dt>
             <dd>{{ episodeLabel(alert.episode_state) }}</dd>
           </div>

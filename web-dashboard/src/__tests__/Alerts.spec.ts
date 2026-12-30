@@ -358,12 +358,13 @@ describe('Dashboard alertes', () => {
     expect(wrapper.get('[data-testid="simulation-banner"]').text()).toContain(
       'Simulation — données fictives',
     )
-    expect(wrapper.text()).toContain(
-      'Zone déclarée dans le profil, copiée par le serveur. Ce n\'est pas une position certifiée.',
+    expect(wrapper.get('[data-testid="zone-notice"]').text()).toContain(
+      "Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée.",
     )
     expect(wrapper.text()).not.toContain(
-      'Zone déclarée dans le profil — Zone déclarée dans le profil',
+      'Zone déclarée dans le profil, copiée par le serveur. Ce n\'est pas une position certifiée.',
     )
+    expect(wrapper.text()).toContain('ZONE-DEMO-NORD')
     expect(wrapper.text()).toContain('Abonnés évalués : 12')
     expect(wrapper.text()).toContain('Abonnés en anomalie : 6')
     expect(wrapper.text()).toContain('Proportion anormale : 50 %')
