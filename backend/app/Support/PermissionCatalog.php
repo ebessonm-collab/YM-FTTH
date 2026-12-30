@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Support;
+
+class PermissionCatalog
+{
+    public const PROFILE_READ_SELF = 'profile.read.self';
+
+    public const PROFILE_UPDATE_SELF = 'profile.update.self';
+
+    public const REPORTS_READ_SELF = 'reports.read.self';
+
+    public const REPORTS_READ_ANY = 'reports.read.any';
+
+    public const REPORTS_QUALIFY = 'reports.qualify';
+
+    public const ALERTS_READ = 'alerts.read';
+
+    public const ALERTS_CONFIRM = 'alerts.confirm';
+
+    public const ALERTS_REJECT = 'alerts.reject';
+
+    public const INCIDENTS_READ = 'incidents.read';
+
+    public const INCIDENTS_CREATE_MANUAL = 'incidents.create.manual';
+
+    public const INCIDENTS_CREATE_FROM_ALERT = 'incidents.create.from_alert';
+
+    public const INCIDENTS_ASSIGN = 'incidents.assign';
+
+    public const INCIDENTS_READ_PUBLISHED_ZONE = 'incidents.read.published.zone';
+
+    public const OPERATOR_ACCESS = 'operator.access';
+
+    public const USERS_MANAGE = 'users.manage';
+
+    public const ZONES_MANAGE = 'zones.manage';
+
+    public const AUDIT_READ = 'audit.read';
+
+    public const ROLES_READ = 'roles.read';
+
+    /**
+     * @return array<string, string>
+     */
+    public static function permissions(): array
+    {
+        return [
+            self::PROFILE_READ_SELF => 'Lire son profil',
+            self::PROFILE_UPDATE_SELF => 'Mettre à jour son profil',
+            self::REPORTS_READ_SELF => 'Lire ses signalements',
+            self::REPORTS_READ_ANY => 'Lire les signalements autorisés',
+            self::REPORTS_QUALIFY => 'Qualifier un signalement',
+            self::ALERTS_READ => 'Lire les alertes',
+            self::ALERTS_CONFIRM => 'Confirmer une alerte',
+            self::ALERTS_REJECT => 'Rejeter une alerte',
+            self::INCIDENTS_READ => 'Lire les incidents opérateur',
+            self::INCIDENTS_CREATE_MANUAL => 'Créer un incident manuellement',
+            self::INCIDENTS_CREATE_FROM_ALERT => 'Transformer une alerte en incident',
+            self::INCIDENTS_ASSIGN => 'Affecter un incident',
+            self::INCIDENTS_READ_PUBLISHED_ZONE => 'Lire les incidents publiés de sa zone',
+            self::OPERATOR_ACCESS => 'Accéder au dashboard opérateur',
+            self::USERS_MANAGE => 'Gérer les utilisateurs',
+            self::ZONES_MANAGE => 'Gérer les zones',
+            self::AUDIT_READ => 'Lire le journal d\'audit',
+            self::ROLES_READ => 'Lire les rôles',
+        ];
+    }
+
+    /**
+     * @return array<string, array{label: string, permissions: list<string>}>
+     */
+    public static function roles(): array
+    {
+        $all = array_keys(self::permissions());
+
+        return [
+            'subscriber' => [
+                'label' => 'Abonné',
+                'permissions' => [
+                    self::PROFILE_READ_SELF,
+                    self::PROFILE_UPDATE_SELF,
+                    self::REPORTS_READ_SELF,
+                    self::INCIDENTS_READ_PUBLISHED_ZONE,
+                ],
+            ],
+            'support_agent' => [
+                'label' => 'Agent support',
+                'permissions' => [
+                    self::OPERATOR_ACCESS,
+                    self::PROFILE_READ_SELF,
+                    self::REPORTS_READ_ANY,
+                    self::REPORTS_QUALIFY,
+                    self::INCIDENTS_READ,
+                ],
+            ],
+            'analyst' => [
+                'label' => 'Analyste réseau',
+                'permissions' => [
+                    self::OPERATOR_ACCESS,
+                    self::PROFILE_READ_SELF,
+                    self::ALERTS_READ,
+                    self::ALERTS_CONFIRM,
+                    self::ALERTS_REJECT,
+                    self::INCIDENTS_READ,
+                    self::INCIDENTS_CREATE_FROM_ALERT,
+                ],
+            ],
+            'supervisor' => [
+                'label' => 'Superviseur',
+                'permissions' => [
+                    self::OPERATOR_ACCESS,
+                    self::PROFILE_READ_SELF,
+                    self::REPORTS_READ_ANY,
+                    self::ALERTS_READ,
+                    self::INCIDENTS_READ,
+                    self::INCIDENTS_CREATE_MANUAL,
+                    self::INCIDENTS_ASSIGN,
+                ],
+            ],
+            'administrator' => [
+                'label' => 'Administrateur',
+                'permissions' => $all,
+            ],
+        ];
+    }
+}

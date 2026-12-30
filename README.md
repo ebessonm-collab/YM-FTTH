@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phase 1 terminée (socle technique). Les composants communiquent. L'authentification complète, les mesures réelles et le diagnostic ne sont pas encore implémentés.
+- **État :** Phase 2 terminée (authentification, rôles, permissions et schéma métier initial). Les mesures réelles et le diagnostic ne sont pas encore implémentés.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -69,6 +69,7 @@ YM-FTTH/
 | [docs/10-plan-et-criteres-acceptation.md](docs/10-plan-et-criteres-acceptation.md) | Plan et critères de chaque phase |
 | [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
 | [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
+| [docs/comptes-rendus/phase-2.md](docs/comptes-rendus/phase-2.md) | Compte rendu Phase 2 |
 
 ## État d'avancement
 
@@ -76,7 +77,7 @@ YM-FTTH/
 
 **Phase 1 — faite :** Laravel 13, Vue.js, Flutter, PostgreSQL + PostGIS, `GET /api/v1/health` public minimal, `GET /api/v1/meta` protégé par Sanctum, dashboard et mobile qui lisent la santé.
 
-**Phase 2 — non commencée :** base métier et authentification.
+**Phase 2 — faite :** schéma métier initial, inscription, connexion Flutter par jeton, connexion dashboard par cookies Sanctum, rôles, permissions, profil et consentements.
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 
@@ -120,7 +121,7 @@ cd D:\PROJETS\YM-FTTH\backend
 copy .env.example .env
 composer install
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed
 
 cd D:\PROJETS\YM-FTTH\web-dashboard
 copy .env.example .env
@@ -169,10 +170,26 @@ flutter test
 
 Les tests backend exigent PostgreSQL + PostGIS et la base `moov_connect_test`.
 
+### Comptes de démonstration locaux
+
+Ces comptes sont fictifs, seedés uniquement en local, et distincts des comptes réels. Le mot de passe local est `DEMO_ACCOUNT_PASSWORD` dans `backend/.env`. La valeur d'exemple `DemoLocalOnly-2026!` ne doit servir que sur la machine de développement. Elle n'est pas un secret de production et ne doit pas être réutilisée ailleurs.
+
+| Rôle | E-mail local |
+| --- | --- |
+| Abonné, zone nord fictive | `abonne.demo@example.test` |
+| Abonné, zone sud fictive | `abonne.sud.demo@example.test` |
+| Agent support | `support.demo@example.test` |
+| Analyste | `analyste.demo@example.test` |
+| Superviseur | `superviseur.demo@example.test` |
+| Administrateur | `admin.demo@example.test` |
+
+Le dashboard refuse les comptes abonnés. L'application mobile est destinée aux abonnés.
+
 ## Règles de démonstration
 
 - Un test depuis le téléphone n'est pas une mesure officielle de Moov.
 - Une hypothèse n'est pas une panne confirmée.
 - Une donnée simulée est affichée comme simulée.
 - Signalement, alerte et incident restent distincts.
-- Seul `GET /api/v1/health` est public, parce qu'il ne contient aucune donnée sensible et qu'il est limité en débit. Le reste de l'API exige Sanctum.
+- `GET /api/v1/health` reste public, minimal et limité en débit. Les routes publiques d'authentification sont limitées. Le reste de l'API exige Sanctum.
+- Flutter utilise un jeton Bearer. Le dashboard utilise un cookie de session, jamais `localStorage`.

@@ -1,7 +1,7 @@
 # Modèle conceptuel de données — Moov Connect AI
 
-**Phase :** 0 — Cadrage, complété pour le [prompt de lancement](00b-prompt-de-lancement.md)  
-**Statut :** modèle cible. Les tables métier ne sont pas encore migrées en Phase 1, hors tables techniques Laravel, Sanctum et extension PostGIS.
+**Phase :** 2 — Authentification et utilisateurs  
+**Statut :** modèle cible. Les tables métier initiales sont migrées en Phase 2. Les API de mesure, diagnostic, signalement complet et incidents restent dans les phases suivantes.
 
 ## 1. Principes
 
@@ -62,10 +62,14 @@ erDiagram
   users ||--o{ audit_logs : agit
 ```
 
-## 4. Ce que la Phase 1 persiste vraiment
+## 4. Ce que la Phase 2 persiste vraiment
 
-- tables techniques Laravel : `users`, `password_reset_tokens`, `sessions`, `cache`, `jobs` ;
-- table Sanctum : `personal_access_tokens` ;
-- extension PostGIS activée par migration.
+- tables techniques Laravel et Sanctum ;
+- `users.account_kind`, `users.status` ;
+- `roles`, `permissions`, pivots ;
+- `user_profiles`, `user_consents`, `devices` ;
+- `geographic_zones` avec géométrie PostGIS ;
+- `audit_logs` ;
+- tables métier suivantes déjà créées pour les relations : tests, diagnostics, signalements, alertes, incidents, notifications.
 
-Le schéma métier complet appartient à la Phase 2 et aux phases suivantes. Aucune donnée Moov Africa n'est seedée.
+Les comptes et zones seedés sont fictifs. Aucune donnée Moov Africa n'est seedée. Les clés `users.id` restent des entiers Laravel ; les objets métier utilisent des UUID.

@@ -1,6 +1,5 @@
 # Module Access
 
-Dossier réservé du monolithe modulaire Laravel.
+Rôles, permissions et politiques d'accès.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+Phase 2 : cinq rôles, permissions nommées, isolation des signalements et des incidents publiés par zone.

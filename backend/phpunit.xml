@@ -35,8 +35,16 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="DEMO_MODE" value="true"/>
-        <env name="APP_VERSION" value="0.1.0"/>
+        <env name="APP_VERSION" value="0.2.0"/>
         <env name="HEALTH_RATE_LIMIT_PER_MINUTE" value="30"/>
+        <env name="AUTH_LOGIN_RATE_LIMIT_PER_MINUTE" value="5"/>
+        <env name="AUTH_REGISTER_RATE_LIMIT_PER_MINUTE" value="5"/>
+        <env name="AUTH_PASSWORD_RATE_LIMIT_PER_MINUTE" value="3"/>
+        <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost,127.0.0.1,localhost:5173,127.0.0.1:5173"/>
+        <env name="CORS_ALLOWED_ORIGINS" value="http://127.0.0.1:5173,http://localhost:5173"/>
+        <env name="DEMO_ACCOUNT_PASSWORD" value="DemoLocalOnly-2026!"/>
+        <env name="SESSION_HTTP_ONLY" value="true"/>
+        <env name="SESSION_SECURE_COOKIE" value="false"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

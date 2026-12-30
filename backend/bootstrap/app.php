@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsureVerifiedEmail;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Support\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -9,6 +12,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -22,8 +26,18 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
+        $middleware->statefulApi();
         $middleware->api(prepend: [
             ForceJsonResponse::class,
+        ]);
+        $middleware->alias([
+            'permission' => EnsurePermission::class,
+            'verified.email' => EnsureVerifiedEmail::class,
+            'active.account' => EnsureActiveAccount::class,
+        ]);
+        $middleware->validateCsrfTokens(except: [
+            // Les clients mobiles Bearer n'utilisent pas le cookie CSRF.
+            // Les appels SPA dashboard restent protégés par CSRF.
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -77,6 +91,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 'not_found',
                 'Cette ressource est introuvable.',
                 404,
+            );
+        });
+
+        $exceptions->render(function (TokenMismatchException $e, Request $request) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
+                return null;
+            }
+
+            return ApiResponse::error(
+                'csrf_mismatch',
+                'Jeton CSRF invalide ou expiré.',
+                419,
             );
         });
 

@@ -1,6 +1,5 @@
 # Module Profile
 
-Dossier réservé du monolithe modulaire Laravel.
+Profil abonné, appareils, zone choisie et consentements.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+Phase 2 : lecture et mise à jour du profil authentifié. Les informations d'abonnement restent déclaratives.

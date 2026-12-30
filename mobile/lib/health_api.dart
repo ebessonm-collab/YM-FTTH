@@ -26,8 +26,8 @@ class HealthStatus {
 
 class HealthApi {
   HealthApi({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        _baseUrl = baseUrl ?? AppConfig.apiBaseUrl;
+    : _client = client ?? http.Client(),
+      _baseUrl = baseUrl ?? AppConfig.apiBaseUrl;
 
   final http.Client _client;
   final String _baseUrl;
@@ -44,9 +44,12 @@ class HealthApi {
       throw Exception('Réponse API illisible.');
     }
 
-    if (response.statusCode >= 400 && decoded['error'] is Map<String, dynamic>) {
+    if (response.statusCode >= 400 &&
+        decoded['error'] is Map<String, dynamic>) {
       final error = decoded['error'] as Map<String, dynamic>;
-      throw Exception(error['message'] ?? 'Impossible de joindre l’API de socle.');
+      throw Exception(
+        error['message'] ?? 'Impossible de joindre l’API de socle.',
+      );
     }
 
     final data = decoded['data'];

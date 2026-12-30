@@ -8,7 +8,7 @@ Un résultat mesuré depuis le téléphone n'est pas une mesure officielle de Mo
 
 ## État
 
-Phase 1 : projet Flutter, cible Android d'abord. L'écran de socle appelle `GET /api/v1/health`.
+Phase 2 : projet Flutter, cible Android d'abord. Connexion par jeton Bearer Sanctum, puis lecture de `GET /api/v1/health`. Les mesures réseau arrivent en Phase 3.
 
 URL par défaut sur émulateur Android : `http://10.0.2.2:8000/api/v1`.
 
