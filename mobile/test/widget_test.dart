@@ -8,6 +8,7 @@ import 'package:moov_connect_ai/main.dart';
 
 import 'dart:convert';
 
+import 'package:moov_connect_ai/diagnosis_result_card.dart';
 import 'package:moov_connect_ai/measurement_api.dart';
 import 'package:moov_connect_ai/token_store.dart';
 import 'package:moov_connect_ai/wifi_info.dart';
@@ -237,26 +238,37 @@ void main() {
             headers: {'content-type': 'application/json'},
           );
         }
+        if (request.url.path.endsWith('/health') && request.url.port == 8085) {
+          return http.Response(
+            '{"status":"ok","measurement_server_status":"ok"}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (request.url.path.endsWith('/config')) {
           return http.Response(
-            '{"ping_samples_recommended":2,"download_max_bytes":16,"upload_max_bytes":16}',
+            '{"ping_samples_recommended":2,"download_max_bytes":16,"upload_max_bytes":16,"measurement_server_status":"ok"}',
             200,
             headers: {'content-type': 'application/json'},
           );
         }
         if (request.url.path.contains('/ping')) {
           return http.Response(
-            '{"seq":"1"}',
+            '{"seq":"1","measurement_server_status":"ok"}',
             200,
             headers: {'content-type': 'application/json'},
           );
         }
         if (request.url.path.contains('/download')) {
-          return http.Response('abcdefghijklmnop', 200);
+          return http.Response(
+            'abcdefghijklmnop',
+            200,
+            headers: {'x-measurement-server-status': 'ok'},
+          );
         }
         if (request.url.path.endsWith('/upload')) {
           return http.Response(
-            '{"bytes_received":16}',
+            '{"bytes_received":16,"measurement_server_status":"ok"}',
             200,
             headers: {'content-type': 'application/json'},
           );
@@ -266,6 +278,16 @@ void main() {
           return http.Response(
             '''
 {"data":{"id":"3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210","status":"completed","created_at":"2026-12-30T15:00:00Z","is_simulated":false,"server":{"name":"Serveur","base_url":"http://10.0.2.2:8085"},"measurement":{"download_mbps":1.2,"upload_mbps":1.1,"rtt_ms":10,"http_response_time_variation_ms":1.0,"http_response_time_variation_available":true,"packet_loss_available":false,"packet_loss_label":"non disponible"},"wifi":{"available":false,"collection_status":"error","ssid_collected":false}},"meta":{"request_id":"x","demo_mode":true}}
+''',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.method == 'GET' &&
+            request.url.path.contains('/diagnosis')) {
+          return http.Response(
+            '''
+{"data":{"test_session_id":"3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210","diagnostic_status":"inconclusive","conclusion_code":"resultat_insuffisant","conclusion_label":"Résultat insuffisant pour conclure","confidence":0.20,"hypotheses":[],"limitations":[{"code":"wifi_indisponible","label":"Le RSSI n'est pas disponible. Cette absence n'est pas une preuve que le Wi-Fi est correct."}],"recommendations":[{"code":"relancer_test_complet","body":"Relancez un test complet."}],"disclaimer":"Hypothèses, pas une confirmation de panne.","packet_loss_available":false,"packet_loss_label":"non disponible","engine_version":"4.0.0","ruleset_version":"2026-12-30-r2"},"meta":{"request_id":"x","demo_mode":true}}
 ''',
             200,
             headers: {'content-type': 'application/json'},
@@ -286,12 +308,74 @@ void main() {
       expect(posted, isNotNull);
       expect(posted!['wifi']['ssid_collected'], isFalse);
       expect((posted!['wifi'] as Map).containsKey('ssid'), isFalse);
+      expect(posted!['network']['measurement_server_status'], 'ok');
+      expect(
+        posted!['network']['measurement_server_status_source'],
+        'go_measurement_server',
+      );
       expect(posted!['network']['packet_loss_available'], isFalse);
       expect(posted!['network']['packet_loss_pct'], isNull);
       expect(posted!['network'].containsKey('jitter_ms'), isFalse);
       expect(
         posted!['network']['http_response_time_variation_available'],
         isTrue,
+      );
+      expect(result.diagnosis, isNotNull);
+      expect(result.diagnosis!.packetLossLabel, 'non disponible');
+    },
+  );
+
+  testWidgets(
+    'l’écran de diagnostic affiche conclusion, confiance et limites',
+    (tester) async {
+      const diagnosis = DiagnosisResult(
+        testSessionId: '3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210',
+        diagnosticStatus: 'conclusive',
+        conclusionCode: 'degradation_probable_wifi',
+        conclusionLabel: 'Dégradation probable du Wi-Fi local',
+        confidence: 0.57,
+        hypotheses: [
+          DiagnosisHypothesis(
+            code: 'degradation_probable_wifi',
+            label: 'Le signal Wi-Fi observé est faible pendant un débit bas.',
+            confidence: 0.57,
+          ),
+        ],
+        limitations: [
+          DiagnosisLimitation(
+            code: 'perte_de_paquets_non_disponible',
+            label: 'La perte de paquets reste non disponible.',
+          ),
+        ],
+        recommendations: [
+          DiagnosisRecommendation(
+            code: 'wifi_rapprocher_routeur',
+            body: 'Rapprochez-vous du routeur, puis relancez un test.',
+          ),
+        ],
+        disclaimer: 'Hypothèses, pas une confirmation de panne. Ce n’est pas une mesure officielle de Moov Africa.',
+        packetLossLabel: 'non disponible',
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: DiagnosisResultCard(diagnosis: diagnosis)),
+        ),
+      );
+
+      expect(find.text('Résultat du diagnostic'), findsOneWidget);
+      expect(
+        find.textContaining('Dégradation probable du Wi-Fi local'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Confiance : 57 %'), findsOneWidget);
+      expect(find.text('Perte de paquets : non disponible'), findsOneWidget);
+      expect(find.text('Hypothèses'), findsOneWidget);
+      expect(find.text('Limitations'), findsOneWidget);
+      expect(find.text('Recommandations'), findsOneWidget);
+      expect(
+        find.textContaining('pas une confirmation de panne'),
+        findsOneWidget,
       );
     },
   );

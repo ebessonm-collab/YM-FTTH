@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Device;
 use App\Models\NetworkMeasurement;
 use App\Models\TestServer;
 use App\Models\TestSession;
+use App\Modules\Diagnosis\DiagnosisRunner;
 use App\Services\MeasurementTokenService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
@@ -22,8 +24,8 @@ class TestSessionController extends Controller
     public function __construct(
         private readonly MeasurementTokenService $tokens,
         private readonly WifiMeasurementRecorder $wifiRecorder,
-    ) {
-    }
+        private readonly DiagnosisRunner $diagnosisRunner,
+    ) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -96,7 +98,7 @@ class TestSessionController extends Controller
 
         $perPage = (int) ($validated['per_page'] ?? 20);
         $query = TestSession::query()
-            ->with(['server', 'networkMeasurement', 'wifiMeasurement'])
+            ->with(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun'])
             ->where('user_id', $user->id)
             ->orderByDesc('created_at');
 
@@ -154,6 +156,9 @@ class TestSessionController extends Controller
             'network.packet_loss_available' => ['required', 'boolean'],
             'network.packet_loss_unavailable_reason' => ['nullable', 'string', 'max:80'],
             'network.server_response_quality' => ['nullable', 'string', 'max:30'],
+            'network.measurement_server_status' => ['nullable', 'string', 'in:ok,degraded,unavailable,unknown'],
+            'network.measurement_server_status_source' => ['nullable', 'string', 'max:60'],
+            'device_id' => ['nullable', 'uuid'],
             'wifi' => ['nullable', 'array'],
             'wifi.available' => ['nullable', 'boolean'],
             'wifi.collection_status' => ['nullable', 'string', 'max:40'],
@@ -235,8 +240,10 @@ class TestSessionController extends Controller
         }
 
         $wifiPayload = $this->wifiRecorder->normalize($request->user(), $request->input('wifi', []) ?? []);
+        $serverStatus = $this->recordedServerStatus($network);
+        $deviceId = $this->ownedDeviceId($request->user()->id, $validated['device_id'] ?? null);
 
-        DB::transaction(function () use ($session, $validated, $network, $variationAvailable, $wifiPayload): void {
+        DB::transaction(function () use ($session, $validated, $network, $variationAvailable, $wifiPayload, $serverStatus, $deviceId): void {
             NetworkMeasurement::query()->updateOrCreate(
                 ['test_session_id' => $session->id],
                 [
@@ -249,7 +256,9 @@ class TestSessionController extends Controller
                     'packet_loss_pct' => null,
                     'packet_loss_available' => false,
                     'packet_loss_unavailable_reason' => $network['packet_loss_unavailable_reason'] ?? 'http_tcp_cannot_establish_packet_loss',
-                    'server_response_quality' => $network['server_response_quality'] ?? 'ok',
+                    'server_response_quality' => $serverStatus['status'],
+                    'measurement_server_status' => $serverStatus['status'],
+                    'measurement_server_status_source' => $serverStatus['source'],
                     'source' => 'prototype_measurement',
                     'is_simulated' => false,
                 ],
@@ -263,6 +272,7 @@ class TestSessionController extends Controller
                 'finished_at' => $validated['finished_at'],
                 'client_conditions' => $validated['conditions'] ?? null,
                 'geographic_zone_id' => $validated['zone_id'] ?? $session->geographic_zone_id,
+                'device_id' => $deviceId ?? $session->device_id,
                 'is_simulated' => false,
             ])->save();
         });
@@ -272,7 +282,10 @@ class TestSessionController extends Controller
             'is_simulated' => false,
         ], $request);
 
-        return ApiResponse::success($this->sessionPayload($session->fresh(['server', 'networkMeasurement', 'wifiMeasurement'])));
+        $fresh = $session->fresh(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun', 'user.profile']);
+        $this->diagnosisRunner->runWithoutBlocking($fresh);
+
+        return ApiResponse::success($this->sessionPayload($fresh->fresh(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun'])));
     }
 
     private function ownedSession(Request $request, string $id): TestSession|JsonResponse
@@ -283,7 +296,7 @@ class TestSessionController extends Controller
         }
 
         $session = TestSession::query()
-            ->with(['server', 'networkMeasurement', 'wifiMeasurement'])
+            ->with(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun'])
             ->where('id', $id)
             ->where('user_id', $user->id)
             ->first();
@@ -293,6 +306,37 @@ class TestSessionController extends Controller
         }
 
         return $session;
+    }
+
+    /**
+     * @param  array<string, mixed>  $network
+     * @return array{status: string, source: string|null}
+     */
+    private function recordedServerStatus(array $network): array
+    {
+        $status = $network['measurement_server_status'] ?? null;
+        $source = $network['measurement_server_status_source'] ?? null;
+        $allowed = ['ok', 'degraded', 'unavailable', 'unknown'];
+
+        if ($source !== 'go_measurement_server' || ! is_string($status) || ! in_array($status, $allowed, true)) {
+            return ['status' => 'unknown', 'source' => is_string($source) ? $source : null];
+        }
+
+        return ['status' => $status, 'source' => 'go_measurement_server'];
+    }
+
+    private function ownedDeviceId(int $userId, mixed $deviceId): ?string
+    {
+        if (! is_string($deviceId) || $deviceId === '') {
+            return null;
+        }
+
+        $owned = Device::query()
+            ->where('id', $deviceId)
+            ->where('user_id', $userId)
+            ->exists();
+
+        return $owned ? $deviceId : null;
     }
 
     /**
@@ -329,6 +373,7 @@ class TestSessionController extends Controller
             'started_at' => $session->started_at?->utc()->toIso8601String(),
             'finished_at' => $session->finished_at?->utc()->toIso8601String(),
             'zone_id' => $session->geographic_zone_id,
+            'device_id' => $session->device_id,
             'server' => $server === null ? null : [
                 'id' => $server->id,
                 'name' => $server->name,
@@ -348,14 +393,18 @@ class TestSessionController extends Controller
                 'packet_loss_available' => false,
                 'packet_loss_unavailable_reason' => $measurement->packet_loss_unavailable_reason ?? 'http_tcp_cannot_establish_packet_loss',
                 'packet_loss_label' => 'non disponible',
-                'server_response_quality' => $measurement->server_response_quality,
+                'server_response_quality' => $measurement->measurement_server_status ?? $measurement->server_response_quality,
+                'measurement_server_status' => $measurement->measurement_server_status ?? 'unknown',
+                'measurement_server_status_source' => $measurement->measurement_server_status_source,
                 'source' => $measurement->source,
                 'is_simulated' => $measurement->is_simulated,
                 'disclaimer' => 'Mesure de bout en bout depuis le téléphone vers le serveur du prototype. Ce n\'est pas une mesure officielle de Moov Africa.',
             ],
             'wifi' => $this->wifiRecorder->toApi($wifi),
-            'diagnosis' => null,
-            'diagnosis_notice' => 'Le diagnostic sera produit en Phase 4, après validation de la conception. Aucune conclusion n\'est établie à partir de cette seule mesure.',
+            'diagnosis' => $session->diagnosisRun?->payload,
+            'diagnosis_notice' => $session->diagnosisRun === null
+                ? 'Aucun diagnostic n\'est encore enregistré pour cette session.'
+                : 'Hypothèses de prototype, pas une confirmation de panne. Ce n\'est pas une mesure officielle de Moov Africa.',
         ];
 
         if ($token !== null) {

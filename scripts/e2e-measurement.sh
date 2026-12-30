@@ -38,6 +38,7 @@ fi
 
 auth_header="Authorization: Bearer $measurement_token"
 curl -sS "$server_url/health" >/tmp/moov-measure-health.json
+server_status="$(php -r '$j=json_decode(file_get_contents("/tmp/moov-measure-health.json"), true); echo $j["measurement_server_status"] ?? "unknown";')"
 curl -sS -H "$auth_header" "$server_url/config" >/tmp/moov-measure-config.json
 
 python3 - "$server_url" "$measurement_token" <<'PY'
@@ -121,7 +122,9 @@ results_payload="$(cat <<JSON
     "packet_loss_pct": null,
     "packet_loss_available": false,
     "packet_loss_unavailable_reason": "http_tcp_cannot_establish_packet_loss",
-    "server_response_quality": "ok"
+    "server_response_quality": "$server_status",
+    "measurement_server_status": "$server_status",
+    "measurement_server_status_source": "go_measurement_server"
   },
   "wifi": {
     "available": false,
@@ -154,6 +157,10 @@ history_json="$(curl -sS "$API_BASE_URL/tests" \
   -H "Authorization: Bearer $user_token" \
   -H 'Accept: application/json')"
 
+diagnosis_json="$(curl -sS "$API_BASE_URL/tests/$session_id/diagnosis" \
+  -H "Authorization: Bearer $user_token" \
+  -H 'Accept: application/json')"
+
 echo "SESSION=$session_id"
 echo "SERVER=$server_url"
 echo "MEASUREMENT=$(cat /tmp/moov-measure-result.json)"
@@ -161,3 +168,6 @@ echo "STORE=$store_json"
 echo "HISTORY_TOTAL=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["meta"]["total"] ?? "";' <<<"$history_json")"
 echo "PACKET_LOSS_LABEL=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["data"]["measurement"]["packet_loss_label"] ?? "";' <<<"$store_json")"
 echo "IS_SIMULATED=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo json_encode($j["data"]["measurement"]["is_simulated"] ?? null);' <<<"$store_json")"
+echo "DIAGNOSIS=$diagnosis_json"
+echo "CONCLUSION=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["data"]["conclusion_code"] ?? "";' <<<"$diagnosis_json")"
+echo "DIAGNOSIS_PACKET_LOSS=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["data"]["packet_loss_label"] ?? "";' <<<"$diagnosis_json")"

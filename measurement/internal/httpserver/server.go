@@ -52,12 +52,13 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status":    "ok",
-		"service":   "moov-connect-ai-measurement",
-		"version":   s.cfg.Version,
-		"protocol":  "http-tcp",
-		"demo_mode": s.cfg.DemoMode,
-		"notice":    "Serveur de mesure du prototype. Ce n'est pas une mesure officielle de Moov Africa.",
+		"status":                    "ok",
+		"measurement_server_status": s.explicitStatus(),
+		"service":                   "moov-connect-ai-measurement",
+		"version":                   s.cfg.Version,
+		"protocol":                  "http-tcp",
+		"demo_mode":                 s.cfg.DemoMode,
+		"notice":                    "Serveur de mesure du prototype. Ce n'est pas une mesure officielle de Moov Africa.",
 	})
 }
 
@@ -67,14 +68,15 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"session_id":               claims.SID,
-		"server_id":                claims.SRV,
-		"protocol":                 "http-tcp",
-		"ping_samples_recommended": s.cfg.PingSamplesRecommended,
-		"download_max_bytes":       min64(claims.MDB, s.cfg.DownloadMaxBytes),
-		"upload_max_bytes":         min64(claims.MUB, s.cfg.UploadMaxBytes),
-		"transfer_max_seconds":     minInt(claims.MDS, s.cfg.TransferMaxSeconds),
-		"expires_at":               time.Unix(claims.EXP, 0).UTC().Format(time.RFC3339),
+		"session_id":                claims.SID,
+		"server_id":                 claims.SRV,
+		"protocol":                  "http-tcp",
+		"measurement_server_status": s.explicitStatus(),
+		"ping_samples_recommended":  s.cfg.PingSamplesRecommended,
+		"download_max_bytes":        min64(claims.MDB, s.cfg.DownloadMaxBytes),
+		"upload_max_bytes":          min64(claims.MUB, s.cfg.UploadMaxBytes),
+		"transfer_max_seconds":      minInt(claims.MDS, s.cfg.TransferMaxSeconds),
+		"expires_at":                time.Unix(claims.EXP, 0).UTC().Format(time.RFC3339),
 		"http_response_time_variation": map[string]any{
 			"available": true,
 			"method":    "http_response_time_mean_absolute_consecutive_difference",
@@ -99,10 +101,11 @@ func (s *Server) handlePing(w http.ResponseWriter, r *http.Request) {
 	}
 	seq := r.URL.Query().Get("seq")
 	writeJSON(w, http.StatusOK, map[string]any{
-		"seq":            seq,
-		"session_id":     claims.SID,
-		"server_unix_ms": s.now().UnixMilli(),
-		"protocol":       "http-tcp",
+		"seq":                       seq,
+		"session_id":                claims.SID,
+		"server_unix_ms":            s.now().UnixMilli(),
+		"protocol":                  "http-tcp",
+		"measurement_server_status": s.explicitStatus(),
 	})
 }
 
@@ -143,6 +146,7 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Measurement-Session", claims.SID)
+	w.Header().Set("X-Measurement-Server-Status", s.explicitStatus())
 	w.Header().Set("X-Content-Bytes-Limit", strconv.FormatInt(requested, 10))
 	w.WriteHeader(http.StatusOK)
 
@@ -229,12 +233,17 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	elapsed := time.Since(started)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"session_id":     claims.SID,
-		"bytes_received": received,
-		"duration_ms":    elapsed.Milliseconds(),
-		"protocol":       "http-tcp",
-		"server_unix_ms": s.now().UnixMilli(),
+		"session_id":                claims.SID,
+		"bytes_received":            received,
+		"duration_ms":               elapsed.Milliseconds(),
+		"protocol":                  "http-tcp",
+		"server_unix_ms":            s.now().UnixMilli(),
+		"measurement_server_status": s.explicitStatus(),
 	})
+}
+
+func (s *Server) explicitStatus() string {
+	return "ok"
 }
 
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request, scope string) (token.Claims, bool) {

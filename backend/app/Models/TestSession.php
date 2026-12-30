@@ -15,6 +15,7 @@ class TestSession extends Model
         'user_id',
         'test_server_id',
         'geographic_zone_id',
+        'device_id',
         'status',
         'measurement_token_hash',
         'measurement_token_jti',
@@ -51,6 +52,11 @@ class TestSession extends Model
         return $this->belongsTo(GeographicZone::class, 'geographic_zone_id');
     }
 
+    public function device(): BelongsTo
+    {
+        return $this->belongsTo(Device::class, 'device_id');
+    }
+
     public function networkMeasurement(): HasOne
     {
         return $this->hasOne(NetworkMeasurement::class);
@@ -59,6 +65,11 @@ class TestSession extends Model
     public function wifiMeasurement(): HasOne
     {
         return $this->hasOne(WifiMeasurement::class);
+    }
+
+    public function diagnosisRun(): HasOne
+    {
+        return $this->hasOne(DiagnosisRun::class);
     }
 
     public function isExpired(): bool

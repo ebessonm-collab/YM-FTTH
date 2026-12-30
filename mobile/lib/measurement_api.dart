@@ -52,6 +52,62 @@ class TestSessionSummary {
   final String? wifiConnectionState;
 }
 
+class DiagnosisHypothesis {
+  const DiagnosisHypothesis({
+    required this.code,
+    required this.label,
+    required this.confidence,
+  });
+
+  final String code;
+  final String label;
+  final double confidence;
+}
+
+class DiagnosisLimitation {
+  const DiagnosisLimitation({required this.code, required this.label});
+
+  final String code;
+  final String label;
+}
+
+class DiagnosisRecommendation {
+  const DiagnosisRecommendation({required this.code, required this.body});
+
+  final String code;
+  final String body;
+}
+
+class DiagnosisResult {
+  const DiagnosisResult({
+    required this.testSessionId,
+    required this.diagnosticStatus,
+    required this.conclusionCode,
+    required this.conclusionLabel,
+    required this.confidence,
+    required this.hypotheses,
+    required this.limitations,
+    required this.recommendations,
+    required this.disclaimer,
+    required this.packetLossLabel,
+    this.engineVersion,
+    this.rulesetVersion,
+  });
+
+  final String testSessionId;
+  final String diagnosticStatus;
+  final String conclusionCode;
+  final String conclusionLabel;
+  final double confidence;
+  final List<DiagnosisHypothesis> hypotheses;
+  final List<DiagnosisLimitation> limitations;
+  final List<DiagnosisRecommendation> recommendations;
+  final String disclaimer;
+  final String packetLossLabel;
+  final String? engineVersion;
+  final String? rulesetVersion;
+}
+
 class MeasurementRunResult {
   const MeasurementRunResult({
     required this.session,
@@ -62,6 +118,7 @@ class MeasurementRunResult {
     required this.packetLossAvailable,
     required this.wifi,
     this.httpResponseTimeVariationMs,
+    this.diagnosis,
   });
 
   final TestSessionSummary session;
@@ -72,6 +129,7 @@ class MeasurementRunResult {
   final double? httpResponseTimeVariationMs;
   final bool packetLossAvailable;
   final WifiSnapshot wifi;
+  final DiagnosisResult? diagnosis;
 }
 
 class MeasurementApi {
@@ -105,6 +163,15 @@ class MeasurementApi {
         .toList(growable: false);
   }
 
+  Future<DiagnosisResult> diagnosis(String sessionId) async {
+    final token = await _requireUserToken();
+    final data = await _apiGet('/tests/$sessionId/diagnosis', token);
+    if (data is! Map<String, dynamic>) {
+      throw Exception('Diagnostic illisible.');
+    }
+    return _diagnosisFrom(data);
+  }
+
   Future<MeasurementRunResult> runRealTest() async {
     final userToken = await _requireUserToken();
     final created = await _apiPost('/tests', {}, userToken);
@@ -126,7 +193,28 @@ class MeasurementApi {
     final baseUrl = _resolveMeasurementUrl('${server['base_url'] ?? ''}');
     final startedAt = DateTime.now().toUtc();
 
+    final observedStatuses = <String>[];
+    try {
+      final health = await _client.get(
+        Uri.parse('$baseUrl/health'),
+        headers: {'Accept': 'application/json'},
+      );
+      final healthJson = jsonDecode(health.body);
+      if (health.statusCode >= 400 || healthJson is! Map<String, dynamic>) {
+        observedStatuses.add('unavailable');
+      } else {
+        observedStatuses.add(
+          _explicitServerStatus(healthJson['measurement_server_status']),
+        );
+      }
+    } catch (_) {
+      observedStatuses.add('unavailable');
+    }
+
     final config = await _measureGetJson(baseUrl, '/config', measurementToken);
+    observedStatuses.add(
+      _explicitServerStatus(config['measurement_server_status']),
+    );
     final pingSamples = (config['ping_samples_recommended'] is int)
         ? config['ping_samples_recommended'] as int
         : 10;
@@ -140,7 +228,14 @@ class MeasurementApi {
     final rtts = <double>[];
     for (var i = 0; i < pingSamples; i++) {
       final sw = Stopwatch()..start();
-      await _measureGetJson(baseUrl, '/ping?seq=$i', measurementToken);
+      final ping = await _measureGetJson(
+        baseUrl,
+        '/ping?seq=$i',
+        measurementToken,
+      );
+      observedStatuses.add(
+        _explicitServerStatus(ping['measurement_server_status']),
+      );
       sw.stop();
       rtts.add(sw.elapsedMicroseconds / 1000.0);
     }
@@ -159,11 +254,13 @@ class MeasurementApi {
 
     final downloadBytesTarget = min(downloadMax, 8 * 1024 * 1024);
     final downloadWatch = Stopwatch()..start();
-    final downloaded = await _download(
+    final downloadResult = await _download(
       baseUrl,
       measurementToken,
       downloadBytesTarget,
     );
+    final downloaded = downloadResult.bytes;
+    observedStatuses.add(downloadResult.serverStatus);
     downloadWatch.stop();
     if (downloaded <= 0 || downloadWatch.elapsedMicroseconds <= 0) {
       throw Exception(
@@ -178,7 +275,10 @@ class MeasurementApi {
     final uploadBytesTarget = min(uploadMax, 2 * 1024 * 1024);
     final uploadBody = Uint8List(uploadBytesTarget);
     final uploadWatch = Stopwatch()..start();
-    final uploaded = await _upload(baseUrl, measurementToken, uploadBody);
+    final uploadResult = await _upload(baseUrl, measurementToken, uploadBody);
+    final uploaded = uploadResult.bytes;
+    observedStatuses.add(uploadResult.serverStatus);
+    final measurementServerStatus = _aggregateServerStatus(observedStatuses);
     uploadWatch.stop();
     if (uploaded <= 0 || uploadWatch.elapsedMicroseconds <= 0) {
       throw Exception('L’envoi de mesure n’a transféré aucune donnée.');
@@ -206,7 +306,9 @@ class MeasurementApi {
         'packet_loss_available': false,
         'packet_loss_unavailable_reason':
             'http_tcp_cannot_establish_packet_loss',
-        'server_response_quality': 'ok',
+        'server_response_quality': measurementServerStatus,
+        'measurement_server_status': measurementServerStatus,
+        'measurement_server_status_source': 'go_measurement_server',
       },
       'wifi': wifi.toJson(),
       'conditions': {
@@ -221,6 +323,15 @@ class MeasurementApi {
       throw Exception('Résultat enregistré illisible.');
     }
 
+    DiagnosisResult? diagnosis;
+    try {
+      diagnosis = await this.diagnosis(sessionId);
+    } catch (_) {
+      diagnosis = stored['diagnosis'] is Map<String, dynamic>
+          ? _diagnosisFrom(stored['diagnosis'] as Map<String, dynamic>)
+          : null;
+    }
+
     return MeasurementRunResult(
       session: _summaryFrom(stored),
       downloadMbps: downloadMbps,
@@ -230,6 +341,60 @@ class MeasurementApi {
       httpResponseTimeVariationMs: variation,
       packetLossAvailable: false,
       wifi: wifi,
+      diagnosis: diagnosis,
+    );
+  }
+
+  DiagnosisResult _diagnosisFrom(Map<String, dynamic> raw) {
+    final hypotheses = (raw['hypotheses'] is List)
+        ? (raw['hypotheses'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (item) => DiagnosisHypothesis(
+                  code: '${item['code'] ?? ''}',
+                  label: '${item['label'] ?? ''}',
+                  confidence: _asDouble(item['confidence']) ?? 0,
+                ),
+              )
+              .toList(growable: false)
+        : const <DiagnosisHypothesis>[];
+    final limitations = (raw['limitations'] is List)
+        ? (raw['limitations'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (item) => DiagnosisLimitation(
+                  code: '${item['code'] ?? ''}',
+                  label: '${item['label'] ?? ''}',
+                ),
+              )
+              .toList(growable: false)
+        : const <DiagnosisLimitation>[];
+    final recommendations = (raw['recommendations'] is List)
+        ? (raw['recommendations'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (item) => DiagnosisRecommendation(
+                  code: '${item['code'] ?? ''}',
+                  body: '${item['body'] ?? ''}',
+                ),
+              )
+              .toList(growable: false)
+        : const <DiagnosisRecommendation>[];
+
+    return DiagnosisResult(
+      testSessionId: '${raw['test_session_id'] ?? ''}',
+      diagnosticStatus: '${raw['diagnostic_status'] ?? ''}',
+      conclusionCode: '${raw['conclusion_code'] ?? ''}',
+      conclusionLabel:
+          '${raw['conclusion_label'] ?? raw['conclusion_code'] ?? ''}',
+      confidence: _asDouble(raw['confidence']) ?? 0,
+      hypotheses: hypotheses,
+      limitations: limitations,
+      recommendations: recommendations,
+      disclaimer: '${raw['disclaimer'] ?? ''}',
+      packetLossLabel: '${raw['packet_loss_label'] ?? 'non disponible'}',
+      engineVersion: raw['engine_version'] as String?,
+      rulesetVersion: raw['ruleset_version'] as String?,
     );
   }
 
@@ -251,7 +416,11 @@ class MeasurementApi {
     return announced.replaceAll(RegExp(r'/$'), '');
   }
 
-  Future<int> _download(String baseUrl, String token, int bytes) async {
+  Future<({int bytes, String serverStatus})> _download(
+    String baseUrl,
+    String token,
+    int bytes,
+  ) async {
     final request = http.Request(
       'GET',
       Uri.parse('$baseUrl/download?bytes=$bytes'),
@@ -267,10 +436,19 @@ class MeasurementApi {
     await for (final chunk in streamed.stream) {
       received += chunk.length;
     }
-    return received;
+    return (
+      bytes: received,
+      serverStatus: _explicitServerStatus(
+        streamed.headers['x-measurement-server-status'],
+      ),
+    );
   }
 
-  Future<int> _upload(String baseUrl, String token, Uint8List body) async {
+  Future<({int bytes, String serverStatus})> _upload(
+    String baseUrl,
+    String token,
+    Uint8List body,
+  ) async {
     final response = await _client.post(
       Uri.parse('$baseUrl/upload'),
       headers: {
@@ -283,10 +461,40 @@ class MeasurementApi {
       throw Exception('Envoi de mesure refusé (${response.statusCode}).');
     }
     final decoded = jsonDecode(response.body);
-    if (decoded is Map<String, dynamic> && decoded['bytes_received'] is num) {
-      return (decoded['bytes_received'] as num).toInt();
+    final received =
+        decoded is Map<String, dynamic> && decoded['bytes_received'] is num
+        ? (decoded['bytes_received'] as num).toInt()
+        : body.length;
+    final status = decoded is Map<String, dynamic>
+        ? decoded['measurement_server_status']
+        : null;
+    return (bytes: received, serverStatus: _explicitServerStatus(status));
+  }
+
+  String _explicitServerStatus(dynamic value) {
+    if (value == 'ok' || value == 'degraded' || value == 'unavailable') {
+      return value as String;
     }
-    return body.length;
+    return 'unknown';
+  }
+
+  String _aggregateServerStatus(List<String> statuses) {
+    if (statuses.isEmpty) {
+      return 'unknown';
+    }
+    if (statuses.contains('unavailable')) {
+      return 'unavailable';
+    }
+    if (statuses.contains('unknown')) {
+      return 'unknown';
+    }
+    if (statuses.contains('degraded')) {
+      return 'degraded';
+    }
+    if (statuses.every((status) => status == 'ok')) {
+      return 'ok';
+    }
+    return 'unknown';
   }
 
   Future<Map<String, dynamic>> _measureGetJson(

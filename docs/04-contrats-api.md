@@ -1,8 +1,8 @@
 # Contrats API — Moov Connect AI
 
-**Phase :** préparation Phase 4 — décisions post-Phase 3 appliquées, conception du diagnostic rédigée, moteur non codé  
+**Phase :** 4 — moteur de diagnostic déterministe implémenté  
 **Préfixe :** `/api/v1`  
-**Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2, d'isolation, de sessions de test et d'historique sont implémentées. Le diagnostic, le signalement complet et le dashboard métier restent un contrat.
+**Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2, d'isolation, de sessions de test, d'historique et de diagnostic sont implémentées. Le signalement complet et le dashboard métier Phase 7 restent un contrat.
 
 Ce document ajuste la liste du document 8 du [dossier de lancement](00-dossier-de-lancement.md). Les ajouts sont marqués. Martial a validé la structure générale le 30 décembre 2026, avec les cinq précisions ci-dessous.
 
@@ -143,7 +143,7 @@ Politique retenue en Phase 2 :
 | PUT | `/profile/consents` | 2 | Ajout proposé pour le module consentement |
 | GET | `/zones` | 2 | Liste des zones autorisées, sans géométrie précise |
 
-Les informations d'abonnement saisies par l'abonné sont déclaratives. Elles ne sont pas une vérification auprès de Moov Africa. `subscription_info_verified` reste `false`.
+Les informations d'abonnement saisies par l'abonné sont déclaratives. Elles ne sont pas une vérification auprès de Moov Africa. `subscription_info_verified` reste `false`. Les champs `declared_download_mbps` et `declared_upload_mbps` sont facultatifs. Chaque sens n'est comparé que s'il est renseigné.
 
 ## 4. Sessions de mesure et résultats
 
@@ -153,8 +153,8 @@ Les informations d'abonnement saisies par l'abonné sont déclaratives. Elles ne
 | GET | `/tests` | 3 | Historique de l'abonné, filtre par date |
 | GET | `/tests/{id}` | 3 | Session, mesures, statut |
 | POST | `/tests/{id}/results` | 3 | Résultats après le trafic direct vers le serveur de mesure |
-| GET | `/tests/{id}/diagnosis` | 4 | Diagnostic explicable |
-| POST | `/tests/{id}/feedback` | 4 | Ajout proposé, table `diagnosis_feedback` |
+| GET | `/tests/{id}/diagnosis` | 4 | Diagnostic explicable. Implémenté. |
+| POST | `/tests/{id}/feedback` | 4 | Ajout proposé, table `diagnosis_feedback`. Non implémenté dans cette livraison. |
 
 ### 4.1. `POST /tests`
 
@@ -257,7 +257,13 @@ Les valeurs ci-dessus sont un exemple de contrat. Ce ne sont pas des mesures Moo
 
 ## 5. Diagnostic
 
-`GET /tests/{id}/diagnosis` renvoie au minimum, selon [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md) :
+`GET /tests/{id}/diagnosis` est protégé par Sanctum. L'abonné ne lit que ses sessions ; un autre abonné reçoit `404`. Support, analyste et superviseur ne lisent que les diagnostics de leur zone de profil. Un opérateur de zone A qui demande une session de zone B reçoit `404`. Seul un rôle global explicitement autorisé (`diagnosis.read.all`, administrateur) voit toutes les zones. Un compte sans permission reçoit `403`. Un appel anonyme reçoit `401`.
+
+Les résultats de mesure doivent transmettre `measurement_server_status` produit par le serveur Go, avec `measurement_server_status_source=go_measurement_server`. Une valeur absente ou ambiguë est enregistrée `unknown`. Un transfert nul ne suffit pas à déclarer le serveur `unavailable`.
+
+Le diagnostic est déclenché après l'enregistrement des résultats. Si le moteur échoue, la mesure reste enregistrée.
+
+`GET /tests/{id}/diagnosis` renvoie, selon [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md) :
 
 - `diagnostic_status` : `conclusive` ou `inconclusive` ;
 - `conclusion_code` parmi : `connexion_satisfaisante`, `degradation_probable_wifi`, `degradation_probable_connexion`, `latence_anormale`, `resultat_insuffisant`, `test_invalide_ou_serveur_indisponible`, `anomalie_probable_serveur_mesure` ;
@@ -364,7 +370,8 @@ Précision validée par Martial. Les deux actions restent distinctes.
 | GET | `/admin/audit-logs` | 2 |
 | GET | `/admin/test-servers` | 3 | Implémenté |
 | POST | `/admin/test-servers` | 3 | Implémenté |
-| PUT | `/admin/diagnosis-settings` | 4 |
+| GET | `/admin/diagnosis-settings` | 4 | Implémenté |
+| PUT | `/admin/diagnosis-settings` | 4 | Implémenté |
 | GET | `/admin/roles` | 2 |
 
 Les endpoints serveurs, paramètres et rôles sont des ajouts proposés, nécessaires au rôle administrateur du document 2.
@@ -500,4 +507,4 @@ Pourquoi `health` reste public :
 
 Si la base ou PostGIS ne répond pas, le statut HTTP est `503` et `data.status` vaut `degraded`.
 
-`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 3, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa. Le moteur de diagnostic Phase 4 n'est pas encore exposé.
+`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 4, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.

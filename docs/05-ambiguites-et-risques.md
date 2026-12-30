@@ -1,6 +1,6 @@
 # Ambiguïtés, incohérences et risques — Moov Connect AI
 
-**Phase :** préparation Phase 4 — décisions post-Phase 3  
+**Phase :** 4 — moteur de diagnostic implémenté  
 **Règle appliquée :** le document 15 demande d'identifier les ambiguïtés et de proposer les corrections avant toute modification importante.
 
 Les décisions validées par Martial sont marquées **validée**. Les autres propositions restent ouvertes.
@@ -217,4 +217,13 @@ Encore ouvertes, à trancher avant le code du moteur Phase 4 ou plus tard :
 19. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
 20. **Durées de conservation** des sessions, journaux et futures pièces jointes.
 21. **Protocole de perte de paquets** : rester sur « non disponible » jusqu'à une méthode UDP ou ICMP fiable.
-22. **Conception du moteur de diagnostic** : voir [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md). Martial a validé la conception générale, les quatre familles, les états serveur, les seuils Wi-Fi, la comparaison des débits et le contrat JSON. Décision explicite : un RSSI correct n'ajoute aucun bonus à `degradation_probable_connexion`, car un bon signal Wi-Fi écarte la piste Wi-Fi sans prouver un problème sur le chemin Internet. S4 et S12 restent à `0.35`. `M_wifi_absent` est retiré, car R4 n'émet pas cette hypothèse si le Wi-Fi est inconnu. Les frontières `0.34` / `0.35` / `0.36` sont des scénarios de conception, à implémenter en tests unitaires avec le moteur.
+22. **Conception du moteur de diagnostic** : voir [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md). Martial a validé la conception générale, les quatre familles, les états serveur, les seuils Wi-Fi, la comparaison des débits et le contrat JSON. Décision explicite : un RSSI correct n'ajoute aucun bonus à `degradation_probable_connexion`. S4 et S12 restent à `0.35`. `M_wifi_absent` est retiré. Les frontières `0.34` / `0.35` / `0.36` sont implémentées en tests unitaires. **Conception validée, moteur codé en Phase 4.**
+
+Encore ouvertes après l'implémentation Phase 4, à faire valider par Martial avant la Phase 5 :
+
+23. **Historique contradictoire (R7)** : **validé par Martial le 30 décembre 2026.** Malus `-0.08` uniquement si les trois diagnostics précédents sont valides, concluants, même appareil, même serveur, moins de 24 heures. Sinon aucun malus.
+24. **Serveur `degraded` et hypothèses réseau** : **validé par Martial.** Hypothèses réseau encore calculées, sans `G_qualite`, puis `-0.20`, sans devenir la conclusion.
+25. **État serveur** : **validé par Martial.** Ne pas réinterroger Go au diagnostic. L'état vient de `measurement_server_status` produit par Go pendant la mesure. Un transfert nul ne suffit pas à `unavailable`. Absent ou ambigu → `unknown`, sans conclusion de serveur sain.
+26. **Retour `POST /tests/{id}/feedback`** : reporté à la Phase 5, **validé par Martial.**
+27. **Liste opérateur des tests** : reportée à la Phase 5, **validé par Martial.**
+28. **Isolation géographique des diagnostics** : analyste, superviseur et support limités à leur zone. Seul `diagnosis.read.all` voit toutes les zones.

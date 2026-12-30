@@ -22,6 +22,8 @@ class NetworkMeasurement extends Model
         'packet_loss_available',
         'packet_loss_unavailable_reason',
         'server_response_quality',
+        'measurement_server_status',
+        'measurement_server_status_source',
         'source',
         'is_simulated',
     ];

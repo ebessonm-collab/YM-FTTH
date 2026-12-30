@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth_api.dart';
 import 'config.dart';
+import 'diagnosis_result_card.dart';
 import 'health_api.dart';
 import 'measurement_api.dart';
 import 'wifi_info.dart';
@@ -333,7 +334,7 @@ class _HomePageState extends State<HomePage> {
             ],
             const SizedBox(height: 16),
             const Text(
-              'Un test mesure le chemin entre ce téléphone et le serveur du prototype. Ce n’est pas une mesure officielle de Moov Africa. Le diagnostic arrivera en Phase 4.',
+              'Un test mesure le chemin entre ce téléphone et le serveur du prototype. Ce n’est pas une mesure officielle de Moov Africa. Le diagnostic produit des hypothèses, pas une confirmation de panne.',
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -370,6 +371,15 @@ class _HomePageState extends State<HomePage> {
               ),
               const Text('Perte de paquets : non disponible'),
               Text(_wifiSummary(_lastRun!.wifi)),
+              if (_lastRun!.diagnosis != null) ...[
+                const SizedBox(height: 16),
+                DiagnosisResultCard(diagnosis: _lastRun!.diagnosis!),
+              ] else ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Le diagnostic n’a pas pu être affiché. La mesure reste enregistrée.',
+                ),
+              ],
             ],
             const SizedBox(height: 16),
             const Text('Historique de vos tests'),
