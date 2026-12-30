@@ -1,7 +1,7 @@
 # Modèle conceptuel de données — Moov Connect AI
 
-**Phase :** 2 — Authentification et utilisateurs  
-**Statut :** modèle cible. Les tables métier initiales sont migrées en Phase 2. Les API de mesure, diagnostic, signalement complet et incidents restent dans les phases suivantes.
+**Phase :** 3 — Serveur de mesure et collecte  
+**Statut :** les tables de session, serveur et mesures sont utilisées par l'API Phase 3. Le diagnostic, le signalement complet et les incidents restent dans les phases suivantes.
 
 ## 1. Principes
 

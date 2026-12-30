@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phase 2 terminée (authentification, rôles, permissions et schéma métier initial). Les mesures réelles et le diagnostic ne sont pas encore implémentés.
+- **État :** Phase 3 terminée (serveur de mesure Go, sessions de test, collecte réelle et historique). Le diagnostic n'est pas encore implémenté.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -28,7 +28,7 @@ Mesure → Diagnostic → Recommandation → Signalement → Corrélation collec
 - API Laravel, monolithe modulaire.
 - PostgreSQL + PostGIS.
 - Dashboard Vue.js pour les équipes.
-- Serveur de mesure distinct : le trafic de test ne transite pas par Laravel.
+- Serveur de mesure Go distinct, Docker, port `8085` : le trafic de test ne transite pas par Laravel.
 - Moteur Python plus tard, pour l'analyse, la corrélation avancée et la prédiction.
 
 Détail : [docs/01-architecture.md](docs/01-architecture.md).
@@ -41,7 +41,7 @@ YM-FTTH/
 ├── mobile/             Application Flutter, Android d'abord
 ├── web-dashboard/      Dashboard Vue.js 3
 ├── analytics/          Moteur Python — phases d'analyse
-├── measurement/        Serveur de mesure — Phase 3
+├── measurement/        Serveur de mesure Go — Phase 3
 ├── infra/              Docker Compose PostgreSQL + PostGIS
 ├── data/               Jeux de démonstration simulés
 ├── docs/               Documentation
@@ -70,6 +70,7 @@ YM-FTTH/
 | [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
 | [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
 | [docs/comptes-rendus/phase-2.md](docs/comptes-rendus/phase-2.md) | Compte rendu Phase 2 |
+| [docs/comptes-rendus/phase-3.md](docs/comptes-rendus/phase-3.md) | Compte rendu Phase 3 |
 
 ## État d'avancement
 
@@ -78,6 +79,8 @@ YM-FTTH/
 **Phase 1 — faite :** Laravel 13, Vue.js, Flutter, PostgreSQL + PostGIS, `GET /api/v1/health` public minimal, `GET /api/v1/meta` protégé par Sanctum, dashboard et mobile qui lisent la santé.
 
 **Phase 2 — faite :** schéma métier initial, inscription, connexion Flutter par jeton, connexion dashboard par cookies Sanctum, rôles, permissions, profil et consentements.
+
+**Phase 3 — faite :** serveur de mesure Go dans Docker, sessions de test, jetons temporaires, collecte réelle, enregistrement et historique abonné.
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 
@@ -91,7 +94,9 @@ Poste de référence : Windows, VS Code, projets dans `D:\PROJETS`, PHP 8.5.
 - Node.js 22.18+ ou 24.12+ (LTS recommandé)
 - Flutter SDK 3.50+ et Android Studio / SDK
 - Python 3.12 ou plus récent, utile plus tard pour `analytics/`
-- Docker Desktop, pour PostgreSQL + PostGIS
+- Docker Desktop, pour PostgreSQL + PostGIS et le serveur de mesure Go
+- WSL2 Ubuntu, pour lancer le serveur de mesure avec Docker Compose
+- Go 1.22+, seulement si le serveur de mesure est lancé hors Docker
 
 ## Installation et lancement pas à pas
 
@@ -145,7 +150,7 @@ npm run dev
 ```powershell
 cd D:\PROJETS\YM-FTTH\mobile
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 --dart-define=MEASUREMENT_BASE_URL=http://10.0.2.2:8085
 ```
 
 Vérifications :
@@ -169,6 +174,115 @@ flutter test
 ```
 
 Les tests backend exigent PostgreSQL + PostGIS et la base `moov_connect_test`.
+
+```powershell
+cd D:\PROJETS\YM-FTTH\measurement
+go test ./...
+```
+
+## Serveur de mesure Go sous WSL2 Ubuntu
+
+Martial développe sous Windows avec WSL2 Ubuntu, Docker et VS Code. Le serveur de mesure se lance depuis Ubuntu, pas depuis PowerShell.
+
+### Installation
+
+Dans Ubuntu WSL2 :
+
+```bash
+cd /mnt/d/PROJETS/YM-FTTH/measurement
+cp .env.example .env
+openssl rand -hex 32
+```
+
+Copier la valeur générée dans `MEASUREMENT_TOKEN_SECRET` de `measurement/.env` **et** de `backend/.env`. Ne jamais committer ces fichiers. Le dépôt GitHub est public.
+
+Dans `backend/.env` :
+
+```
+MEASUREMENT_BASE_URL=http://127.0.0.1:8085
+MEASUREMENT_PUBLIC_BASE_URL=http://127.0.0.1:8085
+```
+
+Puis :
+
+```powershell
+cd D:\PROJETS\YM-FTTH\backend
+php artisan migrate --seed
+```
+
+### Démarrage
+
+```bash
+cd /mnt/d/PROJETS/YM-FTTH/measurement
+docker compose up -d --build
+docker compose ps
+curl http://127.0.0.1:8085/health
+```
+
+Équivalent PowerShell, si Docker Desktop est disponible :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\PROJETS\YM-FTTH\scripts\start-measurement.ps1
+```
+
+### Arrêt
+
+```bash
+cd /mnt/d/PROJETS/YM-FTTH/measurement
+docker compose down
+```
+
+### Logs
+
+```bash
+cd /mnt/d/PROJETS/YM-FTTH/measurement
+docker compose logs -f
+```
+
+### Ports
+
+| Service | Port |
+| --- | --- |
+| API Laravel | 8000 |
+| Dashboard | 5173 |
+| Serveur de mesure Go | 8085 |
+| PostgreSQL | 5432 |
+
+### Variables d'environnement
+
+Voir `measurement/.env.example` et `backend/.env.example`. Les plus importantes :
+
+- `MEASUREMENT_TOKEN_SECRET` : secret partagé Laravel / Go
+- `MEASUREMENT_PORT=8085`
+- `MEASUREMENT_TOKEN_TTL_MINUTES=15`
+- `MEASUREMENT_PUBLIC_BASE_URL` : URL vue par le téléphone
+- limites de volume, durée, concurrence et fréquence
+
+### Accès depuis l'émulateur Android
+
+`127.0.0.1` désigne l'émulateur lui-même. Utiliser `10.0.2.2` :
+
+```powershell
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 --dart-define=MEASUREMENT_BASE_URL=http://10.0.2.2:8085
+```
+
+Pour que l'émulateur joigne Laravel, lancer l'API sur toutes les interfaces :
+
+```powershell
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Dans `backend/.env`, `MEASUREMENT_PUBLIC_BASE_URL=http://10.0.2.2:8085`, puis `php artisan migrate --seed`.
+
+### Accès depuis un téléphone physique sur le même réseau local
+
+1. Lire l'adresse IP locale du PC Windows (`ipconfig`).
+2. Autoriser les ports 8000 et 8085 dans le pare-feu Windows.
+3. Lancer Laravel avec `--host=0.0.0.0`.
+4. Définir `MEASUREMENT_PUBLIC_BASE_URL=http://IP_LOCALE:8085`.
+5. Lancer Flutter avec `API_BASE_URL=http://IP_LOCALE:8000/api/v1` et `MEASUREMENT_BASE_URL=http://IP_LOCALE:8085`.
+
+Le téléphone, l'émulateur et le PC n'utilisent pas la même URL. Ne pas laisser `localhost` dans la configuration mobile.
 
 ### Comptes de démonstration locaux
 

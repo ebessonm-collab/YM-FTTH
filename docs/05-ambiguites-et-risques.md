@@ -1,6 +1,6 @@
 # Ambiguïtés, incohérences et risques — Moov Connect AI
 
-**Phase :** 2 — Authentification et utilisateurs  
+**Phase :** 3 — Serveur de mesure et collecte  
 **Règle appliquée :** le document 15 demande d'identifier les ambiguïtés et de proposer les corrections avant toute modification importante.
 
 Les décisions validées par Martial sont marquées **validée**. Les autres propositions restent ouvertes.
@@ -118,7 +118,7 @@ Un test mobile mesure le Wi-Fi, l'équipement et le chemin jusqu'au serveur. Il 
 
 En local Windows, l'émulateur, un téléphone physique et le dashboard n'utilisent pas la même adresse. En démo, le serveur doit être accessible en HTTPS depuis les téléphones.
 
-**Réduction :** documenter `10.0.2.2`, l'IP locale, et choisir tôt l'hébergement de démo.
+**Réduction :** port `8085`, `10.0.2.2` pour l'émulateur, IP locale pour le téléphone, `MEASUREMENT_PUBLIC_BASE_URL` distinct de `localhost`. Hébergement de démo encore ouvert.
 
 ### R3. PostGIS sous Windows
 
@@ -202,10 +202,15 @@ Validées le 30 décembre 2026 :
 8. **Mode dashboard** : cookies SPA Sanctum. **Validée** avant la Phase 2.
 9. **Mode mobile** : jetons Bearer Sanctum. **Validée** avant la Phase 2.
 10. **Compléments d'API** de [04-contrats-api.md](04-contrats-api.md) : **validés**, avec les cinq précisions de Martial.
+11. **Technologie du serveur de mesure** : Go + Docker Compose sous WSL2 Ubuntu, port `8085`. **Validée** par Martial avant la Phase 3.
+12. **Trafic de mesure** : Flutter parle directement au serveur Go. Laravel crée la session, délivre le jeton, puis reçoit les résultats. **Validée.**
+13. **Jetons de mesure** : jetons temporaires signés HMAC-SHA256, expiration, périmètre, secret hors Git. **Appliquée en Phase 3.**
+14. **Perte de paquets HTTP/TCP** : indicateur renvoyé comme non disponible plutôt qu'inventé. **Appliquée en Phase 3.** À confirmer si un protocole UDP/ICMP doit être ajouté plus tard.
 
-Encore ouvertes, à trancher avant la Phase 3 ou plus tard :
+Encore ouvertes, à trancher avant la Phase 4 ou plus tard :
 
-11. **Technologie du serveur de mesure** : à confirmer avant la Phase 3.
-12. **Hébergement de démonstration** : peut attendre, mais le serveur de mesure devra être joignable hors du PC le jour de la soutenance.
-13. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
-14. **Durées de conservation** des sessions, journaux et futures pièces jointes.
+15. **Hébergement de démonstration** : peut attendre, mais le serveur de mesure devra être joignable hors du PC le jour de la soutenance.
+16. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
+17. **Durées de conservation** des sessions, journaux et futures pièces jointes.
+18. **Collecte Wi-Fi** (RSSI, bande) : non faite en Phase 3, permissions Android à confirmer avant le diagnostic.
+19. **Protocole de perte de paquets** : rester sur « non disponible », ou ajouter plus tard une mesure UDP distincte.

@@ -1,6 +1,7 @@
 # Module Measurement
 
-Dossier réservé du monolithe modulaire Laravel.
+Sessions de test, jetons temporaires, enregistrement des résultats et historique abonné.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+Phase 3 : Laravel crée la session, signe un jeton `mct1`, puis reçoit les résultats. Le trafic de débit va directement au serveur Go. Le diagnostic reste en Phase 4.
+
+Voir docs/04-contrats-api.md et measurement/README.md.

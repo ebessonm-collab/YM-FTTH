@@ -1,8 +1,8 @@
 # Contrats API — Moov Connect AI
 
-**Phase :** 2 — Authentification et utilisateurs  
+**Phase :** 3 — Serveur de mesure et collecte  
 **Préfixe :** `/api/v1`  
-**Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2 et d'isolation sont implémentées. Les routes de mesure, diagnostic, signalement complet et dashboard métier restent un contrat.
+**Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2, d'isolation, de sessions de test et d'historique sont implémentées. Le diagnostic, le signalement complet et le dashboard métier restent un contrat.
 
 Ce document ajuste la liste du document 8 du [dossier de lancement](00-dossier-de-lancement.md). Les ajouts sont marqués. Martial a validé la structure générale le 30 décembre 2026, avec les cinq précisions ci-dessous.
 
@@ -168,15 +168,18 @@ Réponse attendue :
     "server": {
       "id": "b2e0c1a4-1111-4222-8333-444455556666",
       "name": "Serveur de mesure prototype local",
-      "base_url": "http://127.0.0.1:8080",
+      "base_url": "http://127.0.0.1:8085",
       "is_simulated": false
     },
-    "measurement_token": "jeton-a-duree-limitee",
+    "measurement_token": "mct1.<payload>.<signature>",
     "expires_at": "2026-12-30T14:40:00Z",
     "instructions": {
-      "download_path": "/measure/download",
-      "upload_path": "/measure/upload",
-      "ping_path": "/measure/ping"
+      "health_path": "/health",
+      "config_path": "/config",
+      "ping_path": "/ping",
+      "download_path": "/download",
+      "upload_path": "/upload",
+      "authorization": "Bearer <measurement_token>"
     }
   },
   "meta": {
@@ -201,7 +204,10 @@ Le téléphone appelle ensuite `base_url` directement. Laravel ne relaie pas le 
     "upload_mbps": 11.2,
     "rtt_ms": 28.4,
     "jitter_ms": 3.1,
-    "packet_loss_pct": 0.4,
+    "jitter_available": true,
+    "packet_loss_pct": null,
+    "packet_loss_available": false,
+    "packet_loss_unavailable_reason": "http_tcp_cannot_establish_packet_loss",
     "server_response_quality": "ok"
   },
   "wifi": {
@@ -222,9 +228,11 @@ Règles :
 
 - le jeton doit correspondre à la session et ne pas être expiré ;
 - les valeurs numériques sont bornées et validées ;
-- un second envoi identique est rejeté ou ignoré de façon idempotente, pour éviter les doublons ;
+- un second envoi identique est rejoué de façon idempotente, pour éviter les doublons ;
 - le SSID n'est pas collecté par défaut ;
-- `zone_id` désigne une zone autorisée, pas une adresse.
+- `zone_id` désigne une zone autorisée, pas une adresse ;
+- si `packet_loss_available` vaut `false`, `packet_loss_pct` doit rester `null` ; une valeur inventée est refusée ;
+- le jitter, s'il est fourni, provient de la variation des RTT HTTP successifs.
 
 Les valeurs ci-dessus sont un exemple de contrat. Ce ne sont pas des mesures Moov Africa.
 
@@ -333,8 +341,8 @@ Précision validée par Martial. Les deux actions restent distinctes.
 | GET | `/admin/zones` | 2 |
 | POST | `/admin/zones` | 2 |
 | GET | `/admin/audit-logs` | 2 |
-| GET | `/admin/test-servers` | 3 |
-| POST | `/admin/test-servers` | 3 |
+| GET | `/admin/test-servers` | 3 | Implémenté |
+| POST | `/admin/test-servers` | 3 | Implémenté |
 | PUT | `/admin/diagnosis-settings` | 4 |
 | GET | `/admin/roles` | 2 |
 
@@ -361,16 +369,55 @@ En Phase 2, la route existe et le contrôle de zone est testé. Aucun incident d
 
 ## 11. Serveur de mesure
 
-Ce serveur n'est pas préfixé par `/api/v1` Laravel. Contrat initial, à figer en Phase 3 :
+Ce serveur Go n'est pas préfixé par `/api/v1` Laravel. Port local : `8085`. Il n'accède pas à PostgreSQL.
 
-| Méthode | Chemin | Rôle |
-| --- | --- | --- |
-| GET | `/health` | Disponibilité |
-| GET | `/measure/download` | Flux descendant, jeton de session |
-| POST | `/measure/upload` | Flux montant, jeton de session |
-| GET | `/measure/ping` | Échantillons RTT |
+| Méthode | Chemin | Auth | Rôle |
+| --- | --- | --- | --- |
+| GET | `/health` | Non, limité | Disponibilité |
+| GET | `/config` | Jeton de mesure | Limites, jitter, perte de paquets |
+| GET | `/ping` | Jeton de mesure | Échantillon RTT HTTP |
+| GET | `/download` | Jeton de mesure | Flux descendant |
+| POST | `/upload` | Jeton de mesure | Flux montant |
 
-Le serveur refuse un jeton absent, expiré ou déjà consommé au-delà de la politique définie. Il ne stocke pas le diagnostic. Ces jetons sont distincts des jetons Flutter et des cookies du dashboard.
+### 11.1. Format du jeton temporaire
+
+Le jeton est distinct des jetons Flutter Sanctum et des cookies du dashboard.
+
+```
+mct1.<payload_base64url>.<signature_base64url>
+```
+
+- `payload_base64url` : JSON UTF-8 encodé en Base64 URL sans padding ;
+- `signature_base64url` : HMAC-SHA256 de la chaîne `mct1.<payload_base64url>` avec `MEASUREMENT_TOKEN_SECRET`, puis Base64 URL sans padding.
+
+Champs du payload :
+
+| Champ | Rôle |
+| --- | --- |
+| `v` | Version du format, `1` |
+| `sid` | Identifiant de session |
+| `uid` | Identifiant utilisateur |
+| `srv` | Identifiant du serveur de mesure |
+| `scp` | Périmètre : `config`, `ping`, `download`, `upload` |
+| `iat` | Émission, Unix secondes |
+| `exp` | Expiration, Unix secondes |
+| `jti` | Identifiant unique du jeton |
+| `mdb` | Volume descendant maximal, octets |
+| `mub` | Volume montant maximal, octets |
+| `mds` | Durée maximale d'un transfert, secondes |
+
+Laravel stocke uniquement `SHA-256` du jeton. Go vérifie la signature, l'expiration, le périmètre, puis applique les limites de volume, de durée, de concurrence et de fréquence.
+
+Le secret `MEASUREMENT_TOKEN_SECRET` est identique dans `backend/.env` et `measurement/.env`. Il n'est jamais versionné. Le dépôt GitHub est public.
+
+Le serveur refuse un jeton absent, mal formé, mal signé, expiré ou hors périmètre. Il ne stocke pas le diagnostic.
+
+### 11.2. Honnêteté des indicateurs
+
+- débit descendant et montant : octets réellement transférés divisés par la durée observée ;
+- latence : médiane des RTT HTTP `/ping` ;
+- jitter : moyenne des écarts absolus entre RTT HTTP successifs ;
+- perte de paquets : non disponible avec HTTP/TCP. L'API enregistre `packet_loss_available=false` et le libellé `non disponible`.
 
 ## 12. Moteur Python
 
@@ -432,4 +479,4 @@ Pourquoi `health` reste public :
 
 Si la base ou PostGIS ne répond pas, le statut HTTP est `503` et `data.status` vaut `degraded`.
 
-`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 2, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.
+`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 3, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.

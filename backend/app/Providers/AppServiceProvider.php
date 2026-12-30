@@ -51,5 +51,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('moov.auth_password_rate_limit_per_minute', 3))
                 ->by($request->ip() ?: 'unknown');
         });
+
+        RateLimiter::for('measurement-session', function (Request $request) {
+            $userId = $request->user()?->id ?: 'anon';
+
+            return Limit::perMinute((int) config('moov.measurement_session_rate_limit_per_minute', 6))
+                ->by($userId.'|'.$request->ip());
+        });
     }
 }

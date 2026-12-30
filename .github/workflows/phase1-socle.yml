@@ -1,4 +1,4 @@
-name: Phase 2 authentification
+name: Phase 3 mesure
 
 on:
   push:
@@ -45,7 +45,19 @@ jobs:
           DB_DATABASE: moov_connect_test
           DB_USERNAME: moov
           DB_PASSWORD: change_me_local_only
+          MEASUREMENT_TOKEN_SECRET: phpunit-measurement-secret-local-only
         run: php artisan test
+
+  measurement:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Tests du serveur de mesure Go
+        working-directory: measurement
+        run: go test ./...
 
   dashboard:
     runs-on: ubuntu-24.04

@@ -1,0 +1,384 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import 'config.dart';
+import 'token_store.dart';
+
+class TestSessionSummary {
+  const TestSessionSummary({
+    required this.id,
+    required this.status,
+    required this.createdAt,
+    required this.serverName,
+    required this.serverBaseUrl,
+    required this.isSimulated,
+    this.downloadMbps,
+    this.uploadMbps,
+    this.rttMs,
+    this.jitterMs,
+    this.jitterAvailable = false,
+    this.packetLossAvailable = false,
+    this.packetLossLabel,
+  });
+
+  final String id;
+  final String status;
+  final String createdAt;
+  final String serverName;
+  final String serverBaseUrl;
+  final bool isSimulated;
+  final double? downloadMbps;
+  final double? uploadMbps;
+  final double? rttMs;
+  final double? jitterMs;
+  final bool jitterAvailable;
+  final bool packetLossAvailable;
+  final String? packetLossLabel;
+}
+
+class MeasurementRunResult {
+  const MeasurementRunResult({
+    required this.session,
+    required this.downloadMbps,
+    required this.uploadMbps,
+    required this.rttMs,
+    required this.jitterAvailable,
+    required this.packetLossAvailable,
+    this.jitterMs,
+  });
+
+  final TestSessionSummary session;
+  final double downloadMbps;
+  final double uploadMbps;
+  final double rttMs;
+  final bool jitterAvailable;
+  final double? jitterMs;
+  final bool packetLossAvailable;
+}
+
+class MeasurementApi {
+  MeasurementApi({
+    http.Client? client,
+    String? apiBaseUrl,
+    String? measurementBaseUrl,
+    TokenStore? tokenStore,
+  }) : _client = client ?? http.Client(),
+       _apiBaseUrl = apiBaseUrl ?? AppConfig.apiBaseUrl,
+       _measurementBaseUrl = measurementBaseUrl ?? AppConfig.measurementBaseUrl,
+       _tokenStore = tokenStore ?? SecureTokenStore();
+
+  final http.Client _client;
+  final String _apiBaseUrl;
+  final String _measurementBaseUrl;
+  final TokenStore _tokenStore;
+
+  Future<List<TestSessionSummary>> history() async {
+    final token = await _requireUserToken();
+    final data = await _apiGet('/tests', token);
+    if (data is! List) {
+      throw Exception('Historique illisible.');
+    }
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(_summaryFrom)
+        .toList(growable: false);
+  }
+
+  Future<MeasurementRunResult> runRealTest() async {
+    final userToken = await _requireUserToken();
+    final created = await _apiPost('/tests', {}, userToken);
+    if (created is! Map<String, dynamic>) {
+      throw Exception('Session de test illisible.');
+    }
+
+    final sessionId = '${created['id']}';
+    final measurementToken = created['measurement_token'];
+    final server = created['server'];
+    if (measurementToken is! String || measurementToken.isEmpty) {
+      throw Exception('Jeton de mesure absent.');
+    }
+    if (server is! Map<String, dynamic>) {
+      throw Exception('Serveur de mesure absent.');
+    }
+
+    final serverId = '${server['id']}';
+    final baseUrl = _resolveMeasurementUrl('${server['base_url'] ?? ''}');
+    final startedAt = DateTime.now().toUtc();
+
+    final config = await _measureGetJson(baseUrl, '/config', measurementToken);
+    final pingSamples = (config['ping_samples_recommended'] is int)
+        ? config['ping_samples_recommended'] as int
+        : 10;
+    final downloadMax = (config['download_max_bytes'] is num)
+        ? (config['download_max_bytes'] as num).toInt()
+        : 8 * 1024 * 1024;
+    final uploadMax = (config['upload_max_bytes'] is num)
+        ? (config['upload_max_bytes'] as num).toInt()
+        : 2 * 1024 * 1024;
+
+    final rtts = <double>[];
+    for (var i = 0; i < pingSamples; i++) {
+      final sw = Stopwatch()..start();
+      await _measureGetJson(baseUrl, '/ping?seq=$i', measurementToken);
+      sw.stop();
+      rtts.add(sw.elapsedMicroseconds / 1000.0);
+    }
+    if (rtts.isEmpty) {
+      throw Exception('Aucun échantillon de latence n’a pu être mesuré.');
+    }
+    final jitter = _jitterFrom(List<double>.from(rtts));
+    final ordered = List<double>.from(rtts)..sort();
+    final rttMs = ordered[ordered.length ~/ 2];
+
+    final downloadBytesTarget = min(downloadMax, 8 * 1024 * 1024);
+    final downloadWatch = Stopwatch()..start();
+    final downloaded = await _download(
+      baseUrl,
+      measurementToken,
+      downloadBytesTarget,
+    );
+    downloadWatch.stop();
+    if (downloaded <= 0 || downloadWatch.elapsedMicroseconds <= 0) {
+      throw Exception(
+        'Le téléchargement de mesure n’a transféré aucune donnée.',
+      );
+    }
+    final downloadMbps =
+        (downloaded * 8) /
+        (downloadWatch.elapsedMicroseconds / 1000000.0) /
+        1000000.0;
+
+    final uploadBytesTarget = min(uploadMax, 2 * 1024 * 1024);
+    final uploadBody = Uint8List(uploadBytesTarget);
+    final uploadWatch = Stopwatch()..start();
+    final uploaded = await _upload(baseUrl, measurementToken, uploadBody);
+    uploadWatch.stop();
+    if (uploaded <= 0 || uploadWatch.elapsedMicroseconds <= 0) {
+      throw Exception('L’envoi de mesure n’a transféré aucune donnée.');
+    }
+    final uploadMbps =
+        (uploaded * 8) /
+        (uploadWatch.elapsedMicroseconds / 1000000.0) /
+        1000000.0;
+
+    final finishedAt = DateTime.now().toUtc();
+    final stored = await _apiPost('/tests/$sessionId/results', {
+      'started_at': startedAt.toIso8601String(),
+      'finished_at': finishedAt.toIso8601String(),
+      'server_id': serverId,
+      'measurement_token': measurementToken,
+      'network': {
+        'download_mbps': double.parse(downloadMbps.toStringAsFixed(2)),
+        'upload_mbps': double.parse(uploadMbps.toStringAsFixed(2)),
+        'rtt_ms': double.parse(rttMs.toStringAsFixed(2)),
+        'jitter_ms': jitter == null
+            ? null
+            : double.parse(jitter.toStringAsFixed(2)),
+        'jitter_available': jitter != null,
+        'packet_loss_pct': null,
+        'packet_loss_available': false,
+        'packet_loss_unavailable_reason':
+            'http_tcp_cannot_establish_packet_loss',
+        'server_response_quality': 'ok',
+      },
+      'wifi': {
+        'available': false,
+        'rssi_dbm': null,
+        'band_ghz': null,
+        'ssid_collected': false,
+      },
+      'conditions': {'connection_type': 'unknown', 'app_version': '0.3.0'},
+    }, userToken);
+
+    if (stored is! Map<String, dynamic>) {
+      throw Exception('Résultat enregistré illisible.');
+    }
+
+    return MeasurementRunResult(
+      session: _summaryFrom(stored),
+      downloadMbps: downloadMbps,
+      uploadMbps: uploadMbps,
+      rttMs: rttMs,
+      jitterAvailable: jitter != null,
+      jitterMs: jitter,
+      packetLossAvailable: false,
+    );
+  }
+
+  double? _jitterFrom(List<double> rtts) {
+    if (rtts.length < 2) {
+      return null;
+    }
+    var total = 0.0;
+    for (var i = 1; i < rtts.length; i++) {
+      total += (rtts[i] - rtts[i - 1]).abs();
+    }
+    return total / (rtts.length - 1);
+  }
+
+  String _resolveMeasurementUrl(String announced) {
+    if (_measurementBaseUrl.isNotEmpty) {
+      return _measurementBaseUrl.replaceAll(RegExp(r'/$'), '');
+    }
+    return announced.replaceAll(RegExp(r'/$'), '');
+  }
+
+  Future<int> _download(String baseUrl, String token, int bytes) async {
+    final request = http.Request(
+      'GET',
+      Uri.parse('$baseUrl/download?bytes=$bytes'),
+    );
+    request.headers['Authorization'] = 'Bearer $token';
+    final streamed = await _client.send(request);
+    if (streamed.statusCode >= 400) {
+      throw Exception(
+        'Téléchargement de mesure refusé (${streamed.statusCode}).',
+      );
+    }
+    var received = 0;
+    await for (final chunk in streamed.stream) {
+      received += chunk.length;
+    }
+    return received;
+  }
+
+  Future<int> _upload(String baseUrl, String token, Uint8List body) async {
+    final response = await _client.post(
+      Uri.parse('$baseUrl/upload'),
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/octet-stream',
+      },
+      body: body,
+    );
+    if (response.statusCode >= 400) {
+      throw Exception('Envoi de mesure refusé (${response.statusCode}).');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is Map<String, dynamic> && decoded['bytes_received'] is num) {
+      return (decoded['bytes_received'] as num).toInt();
+    }
+    return body.length;
+  }
+
+  Future<Map<String, dynamic>> _measureGetJson(
+    String baseUrl,
+    String path,
+    String token,
+  ) async {
+    final response = await _client.get(
+      Uri.parse('$baseUrl$path'),
+      headers: {'Accept': 'application/json', 'Authorization': 'Bearer $token'},
+    );
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Réponse du serveur de mesure illisible.');
+    }
+    if (response.statusCode >= 400) {
+      final error = decoded['error'];
+      if (error is Map<String, dynamic>) {
+        throw Exception(error['message'] ?? 'Serveur de mesure indisponible.');
+      }
+      throw Exception('Serveur de mesure indisponible.');
+    }
+    return decoded;
+  }
+
+  Future<dynamic> _apiGet(String path, String token) async {
+    final response = await _client.get(
+      Uri.parse('$_apiBaseUrl$path'),
+      headers: _apiHeaders(token),
+    );
+    return _decodeApi(response);
+  }
+
+  Future<dynamic> _apiPost(
+    String path,
+    Map<String, dynamic> body,
+    String token,
+  ) async {
+    final response = await _client.post(
+      Uri.parse('$_apiBaseUrl$path'),
+      headers: _apiHeaders(token),
+      body: jsonEncode(body),
+    );
+    return _decodeApi(response);
+  }
+
+  Map<String, String> _apiHeaders(String token) {
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  dynamic _decodeApi(http.Response response) {
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Réponse API illisible.');
+    }
+    if (response.statusCode >= 400 &&
+        decoded['error'] is Map<String, dynamic>) {
+      final error = decoded['error'] as Map<String, dynamic>;
+      throw Exception(error['message'] ?? 'Appel API impossible.');
+    }
+    return decoded['data'];
+  }
+
+  Future<String> _requireUserToken() async {
+    final token = await _tokenStore.read();
+    if (token == null || token.isEmpty) {
+      throw Exception('Authentification requise.');
+    }
+    return token;
+  }
+
+  TestSessionSummary _summaryFrom(Map<String, dynamic> raw) {
+    final server = raw['server'];
+    final measurement = raw['measurement'];
+    return TestSessionSummary(
+      id: '${raw['id']}',
+      status: '${raw['status'] ?? ''}',
+      createdAt: '${raw['created_at'] ?? ''}',
+      serverName: server is Map<String, dynamic>
+          ? '${server['name'] ?? ''}'
+          : '',
+      serverBaseUrl: server is Map<String, dynamic>
+          ? '${server['base_url'] ?? ''}'
+          : '',
+      isSimulated: raw['is_simulated'] == true,
+      downloadMbps: measurement is Map<String, dynamic>
+          ? _asDouble(measurement['download_mbps'])
+          : null,
+      uploadMbps: measurement is Map<String, dynamic>
+          ? _asDouble(measurement['upload_mbps'])
+          : null,
+      rttMs: measurement is Map<String, dynamic>
+          ? _asDouble(measurement['rtt_ms'])
+          : null,
+      jitterMs: measurement is Map<String, dynamic>
+          ? _asDouble(measurement['jitter_ms'])
+          : null,
+      jitterAvailable:
+          measurement is Map<String, dynamic> &&
+          measurement['jitter_available'] == true,
+      packetLossAvailable:
+          measurement is Map<String, dynamic> &&
+          measurement['packet_loss_available'] == true,
+      packetLossLabel: measurement is Map<String, dynamic>
+          ? measurement['packet_loss_label'] as String?
+          : 'non disponible',
+    );
+  }
+
+  double? _asDouble(dynamic value) {
+    if (value is num) {
+      return value.toDouble();
+    }
+    return null;
+  }
+}

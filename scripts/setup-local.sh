@@ -19,4 +19,7 @@ npm install
 cd "$ROOT/mobile"
 flutter pub get
 
-echo "Socle préparé. Lancez ensuite start-backend.sh, start-dashboard.sh, puis flutter run dans mobile/."
+cd "$ROOT/measurement"
+[[ -f .env ]] || cp .env.example .env
+
+echo "Socle préparé. Lancez ensuite start-backend.sh, start-dashboard.sh, start-measurement.sh, puis flutter run dans mobile/."

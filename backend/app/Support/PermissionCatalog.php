@@ -8,6 +8,12 @@ class PermissionCatalog
 
     public const PROFILE_UPDATE_SELF = 'profile.update.self';
 
+    public const TESTS_CREATE_SELF = 'tests.create.self';
+
+    public const TESTS_READ_SELF = 'tests.read.self';
+
+    public const TEST_SERVERS_MANAGE = 'test_servers.manage';
+
     public const REPORTS_READ_SELF = 'reports.read.self';
 
     public const REPORTS_READ_ANY = 'reports.read.any';
@@ -48,6 +54,9 @@ class PermissionCatalog
         return [
             self::PROFILE_READ_SELF => 'Lire son profil',
             self::PROFILE_UPDATE_SELF => 'Mettre à jour son profil',
+            self::TESTS_CREATE_SELF => 'Créer ses sessions de test',
+            self::TESTS_READ_SELF => 'Lire ses sessions de test',
+            self::TEST_SERVERS_MANAGE => 'Gérer les serveurs de mesure',
             self::REPORTS_READ_SELF => 'Lire ses signalements',
             self::REPORTS_READ_ANY => 'Lire les signalements autorisés',
             self::REPORTS_QUALIFY => 'Qualifier un signalement',
@@ -80,6 +89,8 @@ class PermissionCatalog
                 'permissions' => [
                     self::PROFILE_READ_SELF,
                     self::PROFILE_UPDATE_SELF,
+                    self::TESTS_CREATE_SELF,
+                    self::TESTS_READ_SELF,
                     self::REPORTS_READ_SELF,
                     self::INCIDENTS_READ_PUBLISHED_ZONE,
                 ],

@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase 2, 30 décembre 2026  
+**Dernière mise à jour :** Phase 3, 30 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -62,13 +62,17 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 
 ## Phase 3 — Mesures réseau
 
-| Élément | État |
-| --- | --- |
-| Serveur de mesure | non commencée |
-| Sessions de test | non commencée |
-| Mesures depuis le téléphone | non commencée |
-| Enregistrement des résultats | non commencée |
-| Historique abonné | non commencée |
+| Élément | État | Preuve |
+| --- | --- | --- |
+| Serveur de mesure Go | terminée | `go test ./...`, conteneur Docker healthy, `GET /health` réel |
+| Sessions de test | terminée | `POST /api/v1/tests`, jeton temporaire signé |
+| Mesures depuis le client | terminée | e2e local Laravel → jeton → Go → résultats ; téléphone/émulateur à faire par Martial |
+| Enregistrement des résultats | terminée | `POST /api/v1/tests/{id}/results`, `is_simulated=false` |
+| Historique abonné | terminée | `GET /api/v1/tests`, isolation testée |
+| Perte de paquets honnête | terminée | indicateur `non disponible`, valeur inventée refusée |
+| Compte rendu Phase 3 | terminée | [comptes-rendus/phase-3.md](comptes-rendus/phase-3.md) |
+
+Non testé sur cette machine d'agent : exécution réelle dans un émulateur Android ou sur un téléphone.
 
 ## Phase 4 — Diagnostic intelligent
 

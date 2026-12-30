@@ -13,6 +13,9 @@ Scripts d'aide au développement local, en PowerShell pour Windows et en bash po
 | `setup-local.ps1` / `.sh` | Prépare base, Laravel, dashboard et Flutter |
 | `start-backend.ps1` / `.sh` | Lance l'API sur le port 8000 |
 | `start-dashboard.ps1` / `.sh` | Lance le dashboard sur le port 5173 |
+| `start-measurement.ps1` / `.sh` | Construit et démarre le serveur Go sur le port 8085 |
+| `stop-measurement.ps1` / `.sh` | Arrête le serveur de mesure |
+| `e2e-measurement.sh` | Mesure locale réelle Laravel → Go → Laravel |
 
 Sous Windows, depuis `D:\PROJETS\YM-FTTH` :
 

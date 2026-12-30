@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:moov_connect_ai/auth_api.dart';
 import 'package:moov_connect_ai/health_api.dart';
 import 'package:moov_connect_ai/main.dart';
+import 'package:moov_connect_ai/measurement_api.dart';
 import 'package:moov_connect_ai/token_store.dart';
 
 void main() {
@@ -46,6 +47,14 @@ void main() {
           );
         }
 
+        if (request.method == 'GET' && request.url.path.endsWith('/tests')) {
+          return http.Response(
+            '{"data":[],"meta":{"request_id":"x","demo_mode":true,"page":1,"per_page":20,"total":0}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+
         if (request.url.path.endsWith('/auth/logout')) {
           return http.Response(
             '{"data":{"logged_out":true},"meta":{"request_id":"x","demo_mode":true}}',
@@ -71,6 +80,12 @@ void main() {
             baseUrl: 'http://10.0.2.2:8000/api/v1',
             tokenStore: store,
           ),
+          measurementApi: MeasurementApi(
+            client: client,
+            apiBaseUrl: 'http://10.0.2.2:8000/api/v1',
+            measurementBaseUrl: 'http://10.0.2.2:8085',
+            tokenStore: store,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -91,6 +106,8 @@ void main() {
       expect(find.textContaining('Connecté : Abonné Démo'), findsOneWidget);
       expect(find.textContaining('moov-connect-ai-api'), findsNothing);
       expect(find.textContaining('API : ok'), findsOneWidget);
+      expect(find.text('Lancer un test réel'), findsOneWidget);
+      expect(find.textContaining('non disponible'), findsNothing);
       expect(await store.read(), 'test-token');
     },
   );
@@ -114,6 +131,52 @@ void main() {
       () => api.login(email: 'x@example.test', password: 'secret-secret'),
       throwsException,
     );
+  });
+
+  test('l’historique n’invente pas une perte de paquets', () async {
+    final store = MemoryTokenStore();
+    await store.write('test-token');
+    final client = MockClient((request) async {
+      return http.Response(
+        '''
+{
+  "data": [
+    {
+      "id": "3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210",
+      "status": "completed",
+      "created_at": "2026-12-30T15:00:00Z",
+      "is_simulated": false,
+      "server": {"name": "Serveur de mesure prototype local", "base_url": "http://10.0.2.2:8085"},
+      "measurement": {
+        "download_mbps": 11.2,
+        "upload_mbps": 3.4,
+        "rtt_ms": 12.0,
+        "jitter_ms": 1.5,
+        "jitter_available": true,
+        "packet_loss_pct": null,
+        "packet_loss_available": false,
+        "packet_loss_label": "non disponible"
+      }
+    }
+  ],
+  "meta": {"request_id": "x", "demo_mode": true, "page": 1, "per_page": 20, "total": 1}
+}
+''',
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+
+    final api = MeasurementApi(
+      client: client,
+      apiBaseUrl: 'http://10.0.2.2:8000/api/v1',
+      tokenStore: store,
+    );
+    final history = await api.history();
+    expect(history, hasLength(1));
+    expect(history.first.packetLossAvailable, isFalse);
+    expect(history.first.packetLossLabel, 'non disponible');
+    expect(history.first.isSimulated, isFalse);
   });
 }
 

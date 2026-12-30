@@ -1,7 +1,7 @@
 # Architecture cible — Moov Connect AI
 
-**Phase :** 2 — Authentification et utilisateurs  
-**Statut :** architecture cible, authentification Flutter par jeton et dashboard par cookies Sanctum  
+**Phase :** 3 — Serveur de mesure et collecte  
+**Statut :** architecture cible, serveur de mesure Go séparé, authentification Flutter par jeton et dashboard par cookies Sanctum  
 **Référence :** [dossier de lancement](00-dossier-de-lancement.md), documents 3, 4, 8, 9 et 11
 
 Ce document décrit l'architecture visée. En Phase 1, les squelettes Laravel, Flutter et Vue.js existent et communiquent via `GET /api/v1/health`. Le serveur de mesure sera créé en Phase 3. Le moteur Python sera créé lorsque l'analyse le nécessitera.
@@ -25,7 +25,7 @@ Ce document décrit l'architecture visée. En Phase 1, les squelettes Laravel, F
 | Base de données | `infra/` | PostgreSQL + PostGIS | Stockage relationnel, historiques, zones, requêtes spatiales, agrégations |
 | Dashboard opérateur | `web-dashboard/` | Vue.js 3 | Vue générale, alertes, carte, incidents, analyses |
 | Moteur analytique | `analytics/` | Python, FastAPI lorsque nécessaire | Statistiques, anomalies, corrélation, prédiction expérimentale, évaluation |
-| Serveur de mesure | `measurement/` | À confirmer en Phase 1 / 3 | Réception directe des tests de connectivité |
+| Serveur de mesure | `measurement/` | Go, Docker Compose, port 8085 | Réception directe des tests de connectivité |
 | Documentation | `docs/` | Markdown | Cadrage, contrats, suivi |
 | Jeux de démonstration | `data/` | Fichiers versionnés | Données synthétiques, toujours marquées simulées |
 
@@ -235,18 +235,18 @@ Justifications :
 - `measurement/` est ajouté parce que le document 3 en fait un composant obligatoire, distinct de Laravel.
 - Les migrations restent dans Laravel, conformément à l'écosystème du framework.
 
-## 10. État après la Phase 2
+## 10. État après la Phase 3
 
 Construit :
 
 - Laravel 13, Sanctum, rôles, permissions, profil, consentements, schéma métier initial ;
-- Flutter : connexion par jeton Bearer ;
+- Flutter : connexion par jeton Bearer, test réel et historique ;
 - Vue.js : connexion par cookies de session Sanctum ;
-- PostgreSQL + PostGIS, zones fictives de démonstration.
+- PostgreSQL + PostGIS, zones fictives de démonstration ;
+- serveur de mesure Go, Docker, port 8085, sans accès PostgreSQL.
 
 Pas encore construit :
 
-- serveur de mesure ;
 - diagnostic, signalements complets, corrélation, dashboard métier ;
 - moteur Python.
 

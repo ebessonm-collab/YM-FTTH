@@ -56,6 +56,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(UserReport::class);
     }
 
+    public function testSessions(): HasMany
+    {
+        return $this->hasMany(TestSession::class);
+    }
+
     public function hasRole(string $role): bool
     {
         return $this->roles->contains(fn (Role $item) => $item->name === $role);
