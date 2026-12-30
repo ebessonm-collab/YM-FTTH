@@ -107,13 +107,13 @@ Ces suites ne remplacent pas un essai sur téléphone Android réel ni une campa
 | Incidents publiés côté mobile | Reste à développer | endpoint présent, pas d'écran abonné |
 | UI/UX professionnelle | Reste à développer | interfaces actuelles fonctionnelles mais minimales |
 | Statistiques, assistant, prédiction | Reste à développer | Phase 8 d'origine |
-| Rétention RGPD de `report_events` | Reste à développer | décision à prendre avant la gouvernance des données |
+| Rétention RGPD de `report_events` | Reste à développer | politique cible du prototype : 12 mois après clôture, sans modification actuelle du backend |
 | Guides finaux et démonstration | Reste à développer | documentation de phase présente, guides finaux absents |
 
 ## 5. Défauts connus
 
 1. **`AlertEpisodeService::refreshEpisode()`** recopie `is_simulated` et `simulation_label` à chaque observation positive. Un épisode peut donc changer de nature sans être clos. Le moteur refuse déjà un candidat mixte dans une même évaluation, mais l'épisode persisté n'est pas immuable.
-2. **Planificateur désactivé par défaut.** L'évaluation manuelle `correlation:evaluate` reste possible. Ce n'est pas un défaut si l'activation reste volontaire.
+2. **Planificateur désactivé par défaut.** `CORRELATION_SCHEDULER_ENABLED=false` reste la valeur par défaut. L'évaluation manuelle `correlation:evaluate` reste possible. Aucune activation des alertes réelles n'est autorisée avant validation de la séparation simulé/réel. Cette validation comprend les tests d'idempotence, de concurrence et de non-mélange des épisodes.
 3. **Zone déclarée de profil.** `zone_source=profile` n'est pas une localisation physique vérifiée. Une validation fiable est requise avant production.
 4. **Perte de paquets « non disponible ».** Elle n'est jamais déduite d'HTTP/TCP.
 5. **Pas de jitter réel.** Seule la variation du temps de réponse HTTP est mesurée.
@@ -140,10 +140,10 @@ Ces suites ne remplacent pas un essai sur téléphone Android réel ni une campa
 | Alerte lue comme incident ou coupure de fibre | P0 | les écrans doivent rester des signaux à qualifier |
 | Seuils 10 / 40 % présentés comme officiels | P0 | seuils expérimentaux uniquement |
 | Données de démo présentées comme mesures Moov | P0 | marquage « Simulation — données fictives » |
-| Analyste autorisé à qualifier | P0 | lecture seule validée |
-| Incident créé sans validation humaine | P0 | Phase 7 |
+| Analyste autorisé à qualifier ou à transformer une alerte | P0 | lecture seule validée : ni confirmation, ni rejet, ni transformation en incident |
+| Incident créé sans validation humaine | P0 | Phase B |
 | Pièce jointe inaccessible depuis le mobile | P1 | API seule aujourd'hui |
-| Conservation de `report_events` non tranchée | P1 | décision avant gouvernance |
+| Conservation de `report_events` | P1 | politique cible de 12 mois, encore soumise à validation juridique et opérationnelle |
 
 ## 8. État de l'application mobile
 
@@ -173,7 +173,7 @@ Le monolithe Laravel expose l'API `/api/v1`. Les tables d'incidents existent dep
 
 La corrélation est déterministe. Les paramètres initiaux sont 10 abonnés, 40 %, 15 minutes, 5 minutes. Ils sont configurables et expérimentaux.
 
-Le scheduler n'est enregistré que si `CORRELATION_SCHEDULER_ENABLED=true`.
+Le scheduler n'est enregistré que si `CORRELATION_SCHEDULER_ENABLED=true`. La valeur par défaut reste `false`. Aucune activation des alertes réelles n'est autorisée avant validation de la séparation simulé/réel, y compris les tests d'idempotence, de concurrence et de non-mélange des épisodes.
 
 ## 11. État du serveur Go
 
@@ -183,9 +183,9 @@ Le serveur de mesure reste indépendant de Laravel. Il fournit health, ping, dow
 
 Déjà vérifié par tests : authentification, rôles, isolation d'abonné et de zone, CSRF dashboard, CORS local, pièces jointes, journal d'audit, limitation de débit sur l'auth et la santé.
 
-Points encore ouverts : campagne de sécurité globale, appareil réel, conservation RGPD, validation de zone avant production, non-exposition des identités dans les listes de supervision.
+Points encore ouverts : campagne de sécurité globale, appareil réel, mise en œuvre de la rétention, validation de zone avant production, non-exposition des identités dans les listes de supervision.
 
-Les analystes n'ont pas `alerts.confirm` ni `alerts.reject`.
+L'analyste reste strictement en lecture seule sur les alertes. Il ne peut ni confirmer, ni rejeter, ni transformer une alerte en incident. Il n'a pas `alerts.confirm` ni `alerts.reject`.
 
 ## 13. État de la documentation
 
@@ -197,43 +197,48 @@ Il manque encore les guides finaux demandés pour la fin du projet : installatio
 
 Le plan respecte la stack imposée : Flutter, Laravel, PostgreSQL + PostGIS, Vue.js, serveur Go, REST. Python reste réservé à une étape ultérieure, après données suffisantes. Aucune PR ne sera fusionnée sans accord explicite.
 
+L'ordre validé est A → B → C et D → E → F → G. Les développements des phases suivantes attendent une autorisation explicite. Aucune phase ne commence sans cette autorisation.
+
 ### Phase A — Clôture de la Phase 6
 
 **Priorité :** P0  
-**Dépendances :** PR #12 fusionnée  
+**Dépendances :** PR #12 fusionnée et autorisation explicite  
 **Contenu :**
 
 - corriger `refreshEpisode` pour rendre immuable la nature simulée ou réelle d'un épisode ;
 - si la nature change, clore l'épisode et ouvrir un nouvel épisode `a_qualifier` ;
 - tests simulé → réel, réel → simulé, idempotence, concurrence ;
-- conserver le scheduler désactivé par défaut ;
-- ne pas activer les alertes réelles tant que ces tests ne sont pas concluants ;
+- conserver `CORRELATION_SCHEDULER_ENABLED=false` par défaut ;
+- n'autoriser aucune activation des alertes réelles avant validation de la séparation simulé/réel ;
+- inclure dans cette validation les tests d'idempotence, de concurrence et de non-mélange des épisodes ;
 - remettre à jour README et `docs/06`.
 
 **Critères de validation :**
 
 - un épisode ne mélange jamais observations simulées et réelles ;
 - le scheduler reste inactif sans activation explicite ;
+- les tests d'idempotence, de concurrence et de non-mélange sont verts ;
 - les 4 checks GitHub sont verts ;
 - aucune transformation en incident.
 
 ### Phase B — Incidents
 
 **Priorité :** P0  
-**Dépendances :** Phase A close, alerte confirmée distincte d'un incident  
+**Dépendances :** Phase A close et autorisation explicite ; alerte confirmée distincte d'un incident  
 **Contenu :** transformation contrôlée d'une alerte confirmée, incident manuel selon permission, attribution, statuts, commentaires, historique, publication, clôture.
 
 **Critères de validation :**
 
 - aucune création automatique d'incident ;
-- analyste limité à la transformation depuis une alerte confirmée, selon les permissions déjà cataloguées ;
+- l'analyste ne peut ni confirmer, ni rejeter, ni transformer une alerte en incident ;
+- seuls les rôles disposant explicitement des permissions nécessaires peuvent transformer une alerte confirmée en incident ;
 - cycles de vie alerte et incident séparés ;
 - tests d'isolation et de permissions.
 
 ### Phase C — Finalisation mobile
 
 **Priorité :** P1  
-**Dépendances :** API signalements et incidents publiés  
+**Dépendances :** Phase B close et autorisation explicite  
 **Contenu :** sélecteur de fichiers, parcours de signalement, historique, notifications, incidents publiés, profil, UI mobile plus claire.
 
 **Critères de validation :**
@@ -246,7 +251,7 @@ Le plan respecte la stack imposée : Flutter, Laravel, PostgreSQL + PostGIS, Vue
 ### Phase D — Dashboard opérateur
 
 **Priorité :** P1  
-**Dépendances :** Phase B pour les incidents ; API d'indicateurs à créer sans inventer de valeurs  
+**Dépendances :** Phase B close et autorisation explicite ; API d'indicateurs à créer sans inventer de valeurs  
 **Contenu :** accueil analytique, supervision des mesures, diagnostics, signalements, incidents, filtres, responsive, états vides.
 
 **Critères de validation :**
@@ -261,19 +266,30 @@ Le plan respecte la stack imposée : Flutter, Laravel, PostgreSQL + PostGIS, Vue
 ### Phase E — Gouvernance des données
 
 **Priorité :** P1  
-**Dépendances :** décision de Martial sur la rétention de `report_events`  
+**Dépendances :** phases C et D closes et autorisation explicite  
 **Contenu :** conservation, consentements, suppression ou anonymisation, documentation d'accès.
+
+Politique cible du prototype pour `report_events` :
+
+- conservation pendant 12 mois après la clôture du signalement ;
+- suppression ou anonymisation contrôlée à l'échéance ;
+- préservation des exigences de traçabilité ;
+- aucune suppression silencieuse ;
+- documentation des opérations de purge.
+
+Cette durée reste soumise à une validation juridique et opérationnelle avant toute utilisation réelle. Cette PR ne modifie ni migration, ni trigger, ni donnée, ni backend.
 
 **Critères de validation :**
 
-- durée de conservation écrite et validée ;
+- politique de 12 mois écrite ;
 - `report_events` non détruit silencieusement ;
+- opérations de purge documentées ;
 - droits d'accès revérifiés.
 
 ### Phase F — Validation globale
 
 **Priorité :** P1  
-**Dépendances :** phases A à E  
+**Dépendances :** Phase E close et autorisation explicite  
 **Contenu :** tests backend, Go, Flutter, dashboard, API, intégration, sécurité, charge raisonnable, Android réel, navigateur, parcours complets.
 
 **Critères de validation :**
@@ -285,7 +301,7 @@ Le plan respecte la stack imposée : Flutter, Laravel, PostgreSQL + PostGIS, Vue
 ### Phase G — Démonstration
 
 **Priorité :** P2  
-**Dépendances :** Phase F  
+**Dépendances :** Phase F close et autorisation explicite  
 **Contenu :** données fictives étiquetées, comptes de démo, scénario, guides, architecture, limites, procédure de lancement.
 
 **Critères de validation :**
@@ -301,12 +317,12 @@ PR #12 fusionnée
     → Phase A (simulé/réel, docs de clôture)
         → Phase B (incidents)
             → Phase C (mobile) et Phase D (dashboard)
-                → Phase E (gouvernance, après décision RGPD)
+                → Phase E (gouvernance)
                     → Phase F (validation)
                         → Phase G (démonstration)
 ```
 
-La Phase C peut commencer après la Phase A pour le sélecteur de fichiers, mais les incidents publiés mobiles dépendent de la Phase B.
+L'ordre validé est A → B → C et D → E → F → G. Les phases C et D commencent seulement après la Phase B. Chaque phase suivante attend une autorisation explicite.
 
 ## 16. Priorités
 
@@ -316,18 +332,18 @@ La Phase C peut commencer après la Phase A pour le sélecteur de fichiers, mais
 | P1 | Incidents ; dashboard opérateur ; mobile complet ; responsive ; rétention RGPD ; tests appareil et navigateur |
 | P2 | Statistiques avancées ; assistant ; carte si les géométries suffisent ; guides de démonstration |
 
-## 17. Questions et décisions à faire valider
+## 17. Décisions de cadrage validées
 
-1. Confirmer que la Phase A commence par la correction `refreshEpisode`, avant tout incident.
-2. Confirmer que l'analyste reste en lecture seule, malgré l'ancien critère de `docs/10`.
-3. Décider si une zone déclarée reste acceptée pour le prototype seulement.
-4. Décider la durée de conservation de `report_events` avant la Phase E.
-5. Confirmer que le scheduler reste désactivé jusqu'à validation de la séparation simulé/réel.
-6. Confirmer le découpage A → G et l'interdiction de fusion sans accord explicite.
-7. Autoriser, après cet audit, la première PR de code de la Phase A.
+1. La Phase A commence par la correction `refreshEpisode`, avant tout incident.
+2. L'analyste reste strictement en lecture seule sur les alertes. Il ne peut ni confirmer, ni rejeter, ni transformer une alerte en incident. Seuls les rôles disposant explicitement des permissions nécessaires peuvent transformer une alerte confirmée en incident.
+3. La zone déclarée est acceptée pour le prototype seulement. Une validation fiable reste requise avant production.
+4. La politique cible de `report_events` est une conservation de 12 mois après la clôture du signalement, avec suppression ou anonymisation contrôlée, traçabilité, aucune suppression silencieuse et documentation des purges. Cette durée reste soumise à une validation juridique et opérationnelle avant toute utilisation réelle.
+5. `CORRELATION_SCHEDULER_ENABLED=false` reste la valeur par défaut. Aucune activation des alertes réelles n'est autorisée avant validation de la séparation simulé/réel, y compris les tests d'idempotence, de concurrence et de non-mélange des épisodes.
+6. L'ordre validé est A → B → C et D → E → F → G. Aucune fusion sans accord explicite.
+7. Les développements des phases suivantes attendent une autorisation explicite. Aucune phase de développement n'est commencée par cette PR documentaire.
 
 ## 18. Conclusion
 
 Le socle, l'authentification, la mesure, le diagnostic, les signalements et la corrélation avec qualification humaine fonctionnent dans les suites automatisées. Le produit n'est pas encore démontrable comme dashboard opérateur complet ni comme application mobile aboutie. Le défaut bloquant avant la suite est la mutabilité de `is_simulated` dans `refreshEpisode`.
 
-Aucune nouvelle modification de code ne doit commencer avant l'accord explicite de Martial.
+Les décisions de cadrage sont validées. Aucune phase de développement ne commence sans autorisation explicite. Cette PR reste documentaire.
