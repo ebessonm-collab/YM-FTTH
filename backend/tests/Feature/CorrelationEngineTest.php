@@ -303,19 +303,21 @@ class CorrelationEngineTest extends TestCase
         $this->assertTrue($result->candidate);
     }
 
-    public function test_mixed_simulated_and_real_data_is_explicit_and_not_a_candidate(): void
+    public function test_mixed_simulated_and_real_data_are_evaluated_in_separate_perimeters(): void
     {
         $this->seedMeasuredSubscribers(8, 3, simulated: false);
         $this->seedMeasuredSubscribers(2, 1, simulated: true);
 
-        $result = $this->evaluate();
+        $window = app(CorrelationEngine::class)->evaluateWindow($this->zone->id, $this->evaluatedAt);
 
-        $this->assertTrue($result->mixedData);
-        $this->assertFalse($result->candidate);
-        $this->assertFalse($result->isSimulated);
-        $this->assertNull($result->simulationLabel);
-        $this->assertContains('donnees_mixtes_non_melangees', $result->reasons);
-        $this->assertTrue($result->thresholdsMet);
+        $this->assertSame(8, $window->real->sampleSize);
+        $this->assertSame(2, $window->simulated->sampleSize);
+        $this->assertFalse($window->real->candidate);
+        $this->assertFalse($window->simulated->candidate);
+        $this->assertTrue($window->real->insufficientAfterFilter);
+        $this->assertTrue($window->simulated->insufficientAfterFilter);
+        $this->assertContains('donnees_mixtes_non_melangees', $window->real->reasons);
+        $this->assertSame('6.1.0', CorrelationEngine::ENGINE_VERSION);
     }
 
     public function test_custom_correlation_settings_are_used(): void

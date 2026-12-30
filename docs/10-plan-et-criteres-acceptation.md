@@ -117,7 +117,7 @@ Le prompt de lancement et le dossier utilisent les mêmes numéros de phase, ave
 
 - indicateurs avec périmètre et période ;
 - carte agrégée, sans coordonnées personnelles par défaut ;
-- un analyste peut confirmer ou rejeter une alerte ;
+- l'analyste reste strictement en lecture seule sur les alertes : il ne peut ni confirmer, ni rejeter, ni transformer une alerte en incident ;
 - un incident peut être créé et suivi ;
 - les données simulées sont identifiées.
 

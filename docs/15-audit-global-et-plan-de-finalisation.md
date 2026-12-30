@@ -5,6 +5,8 @@
 **Périmètre :** lecture seule. Aucun code, migration, test ou workflow n'a été modifié pour produire cet audit.  
 **Règle :** une fonctionnalité n'est classée « fonctionne réellement » que si une suite a été exécutée. Aucune donnée réelle de Moov Africa n'est inventée. Aucune intégration aux systèmes internes de l'opérateur n'est prétendue.
 
+**Suivi Phase A :** l'audit ci-dessous décrit l'état au moment de la PR #13. La Phase A a ensuite été autorisée. Elle rend immuable la nature simulée ou réelle d'un épisode et sépare les périmètres réel et simulé. Elle est en relecture sur la PR #14. La Phase B n'est pas commencée.
+
 ## 1. État réel du projet
 
 Moov Connect AI est un prototype de supervision participative. La chaîne déjà construite est :
@@ -95,7 +97,7 @@ Ces suites ne remplacent pas un essai sur téléphone Android réel ni une campa
 
 | Fonctionnalité | Classe | Constat |
 | --- | --- | --- |
-| Séparation simulé / réel pendant un épisode | Reste à développer | `refreshEpisode()` recopie `is_simulated` |
+| Séparation simulé / réel pendant un épisode | Phase A réalisée, en attente de revue | `refreshEpisode()` ne réécrit plus `is_simulated` ; un changement de nature clôt l'épisode avec `source_changed` |
 | Planificateur de corrélation | Fonctionne réellement (testé) mais désactivé | `CORRELATION_SCHEDULER_ENABLED=false` par défaut |
 | Validation fiable de la zone | Reste à développer | la zone de profil est déclarative |
 | Vue d'ensemble opérateur | Reste à développer | pas de `GET /operator/overview` |
@@ -112,7 +114,7 @@ Ces suites ne remplacent pas un essai sur téléphone Android réel ni une campa
 
 ## 5. Défauts connus
 
-1. **`AlertEpisodeService::refreshEpisode()`** recopie `is_simulated` et `simulation_label` à chaque observation positive. Un épisode peut donc changer de nature sans être clos. Le moteur refuse déjà un candidat mixte dans une même évaluation, mais l'épisode persisté n'est pas immuable.
+1. **`AlertEpisodeService::refreshEpisode()`** recopiait `is_simulated` et `simulation_label` à chaque observation positive. Ce défaut est traité en Phase A : la nature d'un épisode est immuable. Un changement de nature clôt l'ancien épisode avec le motif `source_changed`. Un nouvel épisode `a_qualifier` n'est ouvert que si l'autre périmètre satisfait indépendamment les seuils. Si l'autre périmètre reste sous le seuil, aucun nouvel épisode n'est ouvert.
 2. **Planificateur désactivé par défaut.** `CORRELATION_SCHEDULER_ENABLED=false` reste la valeur par défaut. L'évaluation manuelle `correlation:evaluate` reste possible. Aucune activation des alertes réelles n'est autorisée avant validation de la séparation simulé/réel. Cette validation comprend les tests d'idempotence, de concurrence et de non-mélange des épisodes.
 3. **Zone déclarée de profil.** `zone_source=profile` n'est pas une localisation physique vérifiée. Une validation fiable est requise avant production.
 4. **Perte de paquets « non disponible ».** Elle n'est jamais déduite d'HTTP/TCP.
@@ -202,11 +204,12 @@ L'ordre validé est A → B → C et D → E → F → G. Les développements de
 ### Phase A — Clôture de la Phase 6
 
 **Priorité :** P0  
+**État :** réalisée dans la branche de clôture, en attente de revue. Non fusionnée.  
 **Dépendances :** PR #12 fusionnée et autorisation explicite  
 **Contenu :**
 
 - corriger `refreshEpisode` pour rendre immuable la nature simulée ou réelle d'un épisode ;
-- si la nature change, clore l'épisode et ouvrir un nouvel épisode `a_qualifier` ;
+- si la nature change, clore l'ancien épisode avec `source_changed` ; n'ouvrir un nouvel épisode `a_qualifier` que si l'autre périmètre satisfait indépendamment les seuils ; si l'autre périmètre reste sous le seuil, n'ouvrir aucun nouvel épisode ;
 - tests simulé → réel, réel → simulé, idempotence, concurrence ;
 - conserver `CORRELATION_SCHEDULER_ENABLED=false` par défaut ;
 - n'autoriser aucune activation des alertes réelles avant validation de la séparation simulé/réel ;
@@ -344,6 +347,6 @@ L'ordre validé est A → B → C et D → E → F → G. Les phases C et D comm
 
 ## 18. Conclusion
 
-Le socle, l'authentification, la mesure, le diagnostic, les signalements et la corrélation avec qualification humaine fonctionnent dans les suites automatisées. Le produit n'est pas encore démontrable comme dashboard opérateur complet ni comme application mobile aboutie. Le défaut bloquant avant la suite est la mutabilité de `is_simulated` dans `refreshEpisode`.
+Le socle, l'authentification, la mesure, le diagnostic, les signalements et la corrélation avec qualification humaine fonctionnent dans les suites automatisées. Le produit n'est pas encore démontrable comme dashboard opérateur complet ni comme application mobile aboutie. Le défaut bloquant avant la suite était la mutabilité de `is_simulated` dans `refreshEpisode`. La Phase A le corrige, sous réserve de revue.
 
-Les décisions de cadrage sont validées. Aucune phase de développement ne commence sans autorisation explicite. Cette PR reste documentaire.
+Les décisions de cadrage sont validées. La Phase B et les suivantes attendent une autorisation explicite.

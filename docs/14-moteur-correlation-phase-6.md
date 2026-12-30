@@ -1,6 +1,6 @@
 # Moteur de corrélation collective — Phase 6 PR B
 
-**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement. La PR D affiche ces alertes dans le dashboard Vue.  
+**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement. La PR D affiche ces alertes dans le dashboard Vue. La Phase A rend immuable la nature simulée ou réelle d'un épisode. Le moteur `6.1.0` évalue les données réelles et simulées dans des périmètres distincts.  
 **Base :** `main` au commit `43e04345`.  
 **Référence PR A :** [13-fondations-correlation-phase-6.md](13-fondations-correlation-phase-6.md).
 
@@ -161,9 +161,15 @@ Le moteur explique un refus : `absence_de_donnees`, `seuil_abonnes_non_atteint`,
 
 ## 8. Simulation
 
-- uniquement des données simulées : `is_simulated=true` et libellé `Simulation — données fictives` ;
-- uniquement des données réelles : pas de libellé de simulation ;
-- mélange : `mixed_data=true`, aucun candidat, pas de fusion silencieuse.
+Version du moteur : `6.1.0`.
+
+- une évaluation réelle ne prend en compte que les données réelles admissibles ;
+- une évaluation simulée ne prend en compte que les données simulées admissibles ;
+- les données de nature opposée sont exclues du calcul (`nature_opposee_exclue`) ;
+- les seuils de nombre minimal d'abonnés et de proportion anormale s'appliquent après ce filtrage ;
+- un périmètre simulé suffisant porte `is_simulated=true` et le libellé `Simulation — données fictives` ;
+- un périmètre réel suffisant ne porte pas de libellé de simulation ;
+- une fenêtre mixte n'interdit plus, à elle seule, un candidat : chaque périmètre peut être candidat indépendamment.
 
 ## 9. Résultat
 
@@ -217,11 +223,25 @@ Le dashboard consomme uniquement l'API opérateur existante, avec la session coo
 
 Aucun nom, e-mail ou téléphone d'abonné n'est affiché. Il n'y a pas de carte.
 
-### Décision de conception — passage simulé → réel
+### Règle appliquée — séparation des natures et `source_changed`
 
-Cette règle n'est pas appliquée dans le backend de la PR D. Elle devra l'être avant toute activation opérationnelle.
+La nature `is_simulated` et le `simulation_label` d'un épisode sont immuables. `refreshEpisode()` ne les réécrit plus.
 
-Si un épisode actif change de source, de données simulées vers des données réelles ou l'inverse, l'épisode en cours doit être clos. Un nouvel épisode distinct doit alors s'ouvrir avec `status=a_qualifier`. Les deux natures de données ne doivent pas rester fusionnées dans le même épisode.
+Les décisions 1 et 2 coexistent ainsi, après filtrage par nature.
+
+**Décision 2 — fenêtre mixte.** Si l'épisode conserve au moins une donnée admissible de sa propre nature, la présence de données de nature opposée ne déclenche rien. Ces données opposées sont exclues du calcul. Si, après filtrage, le périmètre de l'épisode a moins d'abonnés distincts que le minimum, l'évaluation est insuffisante après filtrage : ce n'est pas une évaluation négative. Elle n'augmente pas le compteur de disparitions, ne clôture pas l'épisode et ne réinitialise pas sa persistance.
+
+**Décision 1 — vrai changement de nature.** `source_changed` ne s'applique que si le périmètre filtré de l'épisode a `sample_size=0` et que l'autre nature a au moins un abonné admissible. L'évaluation de l'autre nature est alors admissible. Si elle est sous le seuil d'ouverture, l'épisode est clos immédiatement avec `source_changed`, sans attendre deux évaluations négatives, sans rattacher les nouvelles observations à l'ancien épisode, et sans ouvrir de nouvel épisode. Si l'autre nature satisfait indépendamment les seuils, l'ancien épisode est clos de la même façon et un nouvel épisode `a_qualifier` s'ouvre pour cette autre nature.
+
+Une simple donnée de nature opposée dans une fenêtre où l'épisode a encore ses propres données n'est donc pas une évaluation de nature différente au sens de la décision 1.
+
+Une évaluation vide des deux natures (`sample_size=0` partout) reste une évaluation négative de même nature. La disparition après deux telles évaluations reste inchangée.
+
+La clôture `source_changed` pose `episode_state=ended` et `observation_state=source_changed`. L'événement append-only `episode_ended` porte le motif `source_changed`. La qualification humaine de l'ancien épisode reste sur cet épisode.
+
+Une zone peut avoir simultanément un épisode réel actif et un épisode simulé actif. L'index unique partiel porte sur `(geographic_zone_id, alert_type, rule_code, is_simulated)`. Cette modification d'index est une décision à valider par Martial.
+
+`CORRELATION_SCHEDULER_ENABLED=false` reste la valeur par défaut. Aucune alerte réelle n'est activée par cette règle.
 
 ## 12. Hors périmètre
 

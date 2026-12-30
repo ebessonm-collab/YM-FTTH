@@ -19,6 +19,20 @@ class AlertEpisodeService
 
     public const ZONE_LIMIT = 'zone_declaree_profil';
 
+    public const SOURCE_CHANGED = 'source_changed';
+
+    public function applyWindow(ZoneWindowEvaluation $window): void
+    {
+        $evaluatedAt = CarbonImmutable::parse($window->real->evaluatedAt)->utc();
+
+        DB::transaction(function () use ($window, $evaluatedAt) {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [$window->real->zoneId.'|'.self::RULE_CODE]);
+
+            $this->applyPerimeter($window->real, $window->simulated, $evaluatedAt);
+            $this->applyPerimeter($window->simulated, $window->real, $evaluatedAt);
+        });
+    }
+
     public function apply(ZoneEvaluationResult $result): ?Alert
     {
         $evaluatedAt = CarbonImmutable::parse($result->evaluatedAt)->utc();
@@ -26,31 +40,68 @@ class AlertEpisodeService
         return DB::transaction(function () use ($result, $evaluatedAt) {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [$result->zoneId.'|'.self::RULE_CODE]);
 
-            $active = Alert::query()
-                ->where('geographic_zone_id', $result->zoneId)
-                ->where('alert_type', self::ALERT_TYPE)
-                ->where('rule_code', self::RULE_CODE)
-                ->where('episode_state', 'active')
-                ->whereNull('ended_at')
-                ->lockForUpdate()
-                ->first();
-
-            if ($active !== null && $this->alreadyObserved($active, $evaluatedAt)) {
-                return $active->fresh(['observations', 'evidence', 'events']);
-            }
-
-            if ($result->candidate) {
-                return $active === null
-                    ? $this->openEpisode($result, $evaluatedAt)
-                    : $this->refreshEpisode($active, $result, $evaluatedAt);
-            }
-
-            if ($active === null) {
-                return null;
-            }
-
-            return $this->registerMiss($active, $result, $evaluatedAt);
+            return $this->applyPerimeter($result, null, $evaluatedAt);
         });
+    }
+
+    private function applyPerimeter(ZoneEvaluationResult $result, ?ZoneEvaluationResult $opposite, CarbonImmutable $evaluatedAt): ?Alert
+    {
+        $active = $this->lockActiveEpisode($result->zoneId, $result->perimeterSimulated);
+
+        if ($active !== null && $this->alreadyObserved($active, $evaluatedAt)) {
+            return $active->fresh(['observations', 'evidence', 'events']);
+        }
+
+        if ($active !== null && $this->sourceChanged($active, $result, $opposite)) {
+            return $this->closeForSourceChange($active, $opposite ?? $result, $evaluatedAt);
+        }
+
+        if ($result->insufficientAfterFilter) {
+            return $active?->fresh(['observations', 'evidence', 'events']);
+        }
+
+        if ($result->candidate) {
+            return $active === null
+                ? $this->openEpisode($result, $evaluatedAt)
+                : $this->refreshEpisode($active, $result, $evaluatedAt);
+        }
+
+        if ($active === null) {
+            return null;
+        }
+
+        return $this->registerMiss($active, $result, $evaluatedAt);
+    }
+
+    private function lockActiveEpisode(string $zoneId, bool $simulated): ?Alert
+    {
+        return Alert::query()
+            ->where('geographic_zone_id', $zoneId)
+            ->where('alert_type', self::ALERT_TYPE)
+            ->where('rule_code', self::RULE_CODE)
+            ->where('is_simulated', $simulated)
+            ->where('episode_state', 'active')
+            ->whereNull('ended_at')
+            ->lockForUpdate()
+            ->first();
+    }
+
+    /**
+     * Décision 1 : la nature de l'épisode n'a plus aucune donnée admissible,
+     * et l'autre nature est admissible. Ce n'est pas une fenêtre mixte où
+     * l'épisode conserve encore des données de sa propre nature.
+     */
+    private function sourceChanged(Alert $alert, ZoneEvaluationResult $result, ?ZoneEvaluationResult $opposite): bool
+    {
+        if ($opposite === null) {
+            return false;
+        }
+
+        if ($result->sampleSize > 0) {
+            return false;
+        }
+
+        return $opposite->sampleSize > 0;
     }
 
     private function alreadyObserved(Alert $alert, CarbonImmutable $evaluatedAt): bool
@@ -76,8 +127,8 @@ class AlertEpisodeService
                 'confidence' => $result->abnormalRatio,
                 'distinct_subscribers' => $result->distinctSubscribers,
                 'source' => 'correlation',
-                'is_simulated' => $result->isSimulated,
-                'simulation_label' => $result->isSimulated ? Alert::SIMULATION_NOTICE : null,
+                'is_simulated' => $result->perimeterSimulated,
+                'simulation_label' => $result->perimeterSimulated ? Alert::SIMULATION_NOTICE : null,
                 'window_started_at' => $result->windowStartedAt,
                 'last_observed_at' => $evaluatedAt,
             ]);
@@ -86,18 +137,27 @@ class AlertEpisodeService
                 throw $exception;
             }
 
-            $existing = Alert::query()
+            $existing = $this->lockActiveEpisode($result->zoneId, $result->perimeterSimulated) ?? Alert::query()
                 ->where('geographic_zone_id', $result->zoneId)
                 ->where('alert_type', self::ALERT_TYPE)
                 ->where('rule_code', self::RULE_CODE)
+                ->where('is_simulated', $result->perimeterSimulated)
                 ->where('episode_state', 'active')
                 ->whereNull('ended_at')
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            return $this->alreadyObserved($existing, $evaluatedAt)
-                ? $existing
-                : $this->refreshEpisode($existing, $result, $evaluatedAt);
+            if ($this->alreadyObserved($existing, $evaluatedAt)) {
+                return $existing;
+            }
+
+            if ($result->insufficientAfterFilter) {
+                return $existing;
+            }
+
+            return $result->candidate
+                ? $this->refreshEpisode($existing, $result, $evaluatedAt)
+                : $this->registerMiss($existing, $result, $evaluatedAt);
         }
 
         $this->recordObservation($alert, $result, $evaluatedAt, true);
@@ -128,8 +188,6 @@ class AlertEpisodeService
             'distinct_subscribers' => $result->distinctSubscribers,
             'confidence' => $result->abnormalRatio,
             'config_version' => $result->configVersion,
-            'is_simulated' => $result->isSimulated,
-            'simulation_label' => $result->isSimulated ? Alert::SIMULATION_NOTICE : null,
             'window_started_at' => $result->windowStartedAt,
             'last_observed_at' => $evaluatedAt,
         ])->save();
@@ -144,6 +202,33 @@ class AlertEpisodeService
                 'observation_state' => $observationState,
             ]);
         }
+
+        return $alert->fresh(['observations', 'evidence', 'events']);
+    }
+
+    private function closeForSourceChange(Alert $alert, ZoneEvaluationResult $result, CarbonImmutable $evaluatedAt): Alert
+    {
+        $status = $alert->status;
+        $previousSimulated = (bool) $alert->is_simulated;
+
+        $alert->forceFill([
+            'episode_state' => 'ended',
+            'observation_state' => self::SOURCE_CHANGED,
+            'ended_at' => $evaluatedAt,
+        ])->save();
+
+        $this->recordEvent($alert, 'episode_ended', $status, $status, [
+            'reason' => self::SOURCE_CHANGED,
+            'observation_state' => self::SOURCE_CHANGED,
+            'previous_is_simulated' => $previousSimulated,
+            'incoming_is_simulated' => $result->isSimulated,
+            'incoming_mixed_data' => $result->mixedData,
+        ]);
+        AuditLogger::record('alert.episode_ended', null, Alert::class, $alert->id, [
+            'reason' => self::SOURCE_CHANGED,
+            'observation_state' => self::SOURCE_CHANGED,
+            'status' => $status,
+        ]);
 
         return $alert->fresh(['observations', 'evidence', 'events']);
     }
@@ -215,6 +300,7 @@ class AlertEpisodeService
                 'window_ended_at' => $result->windowEndedAt,
                 'zone_limit' => self::ZONE_LIMIT,
                 'mixed_data' => $result->mixedData,
+                'is_simulated' => $result->perimeterSimulated,
             ],
         ]);
     }

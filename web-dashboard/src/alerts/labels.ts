@@ -13,6 +13,7 @@ const OBSERVATION_LABELS: Record<string, string> = {
   nouvelle: 'Nouvelle observation',
   persistante: 'Anomalie persistante',
   disparue: 'Anomalie disparue',
+  source_changed: 'Changement de nature des données',
 }
 
 const EVENT_LABELS: Record<string, string> = {

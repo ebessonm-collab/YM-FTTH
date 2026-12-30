@@ -31,3 +31,4 @@ Lire d'abord le [dossier de lancement](00-dossier-de-lancement.md), puis le [pro
 27. [Compte rendu Phase 6 PR B](comptes-rendus/phase-6-pr-b.md)
 28. [Compte rendu Phase 6 PR C](comptes-rendus/phase-6-pr-c.md)
 29. [Compte rendu Phase 6 PR D](comptes-rendus/phase-6-pr-d.md)
+30. [Compte rendu Phase A](comptes-rendus/phase-a.md)

@@ -20,6 +20,6 @@ class CorrelateZoneWindowJob implements ShouldQueue
     public function handle(CorrelationEngine $engine, AlertEpisodeService $episodes): void
     {
         $at = $this->evaluatedAt === null ? null : CarbonImmutable::parse($this->evaluatedAt)->utc();
-        $episodes->apply($engine->evaluate($this->zoneId, $at));
+        $episodes->applyWindow($engine->evaluateWindow($this->zoneId, $at));
     }
 }
