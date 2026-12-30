@@ -9,7 +9,7 @@ use Carbon\CarbonInterface;
 
 class CorrelationEngine
 {
-    public const ENGINE_VERSION = '6.0.0';
+    public const ENGINE_VERSION = '6.1.0';
 
     public function __construct(
         private readonly EligibleDataCollector $collector,
@@ -18,6 +18,17 @@ class CorrelationEngine
     ) {}
 
     public function evaluate(string $zoneId, ?CarbonInterface $evaluatedAt = null): ZoneEvaluationResult
+    {
+        $window = $this->evaluateWindow($zoneId, $evaluatedAt);
+
+        if ($window->real->sampleSize === 0 && $window->simulated->sampleSize > 0) {
+            return $window->simulated;
+        }
+
+        return $window->real;
+    }
+
+    public function evaluateWindow(string $zoneId, ?CarbonInterface $evaluatedAt = null): ZoneWindowEvaluation
     {
         $settings = CorrelationSettings::current();
         $evaluated = CarbonImmutable::parse($evaluatedAt ?? now())->utc();
@@ -34,7 +45,7 @@ class CorrelationEngine
 
         $zoneExists = GeographicZone::query()->whereKey($zoneId)->exists();
         if (! $zoneExists) {
-            return $this->emptyResult(
+            $empty = $this->emptyResult(
                 $zoneId,
                 $evaluated,
                 $windowStart,
@@ -43,7 +54,20 @@ class CorrelationEngine
                 $minRatio,
                 $windowMinutes,
                 ['zone_inconnue', 'absence_de_donnees'],
+                false,
             );
+
+            return new ZoneWindowEvaluation($empty, $this->emptyResult(
+                $zoneId,
+                $evaluated,
+                $windowStart,
+                $settings,
+                $minSubscribers,
+                $minRatio,
+                $windowMinutes,
+                ['zone_inconnue', 'absence_de_donnees'],
+                true,
+            ));
         }
 
         foreach ($this->collector->sessions($zoneId, $windowStart, $evaluated) as $session) {
@@ -74,15 +98,87 @@ class CorrelationEngine
             ];
         }
 
-        $buckets = $this->aggregator->aggregate($technicalSignals, $reportSignals);
+        $real = $this->evaluatePerimeter(
+            $zoneId,
+            $evaluated,
+            $windowStart,
+            $settings,
+            $minSubscribers,
+            $minRatio,
+            $windowMinutes,
+            $technicalSignals,
+            $reportSignals,
+            $exclusions,
+            false,
+        );
+        $simulated = $this->evaluatePerimeter(
+            $zoneId,
+            $evaluated,
+            $windowStart,
+            $settings,
+            $minSubscribers,
+            $minRatio,
+            $windowMinutes,
+            $technicalSignals,
+            $reportSignals,
+            $exclusions,
+            true,
+        );
+
+        return new ZoneWindowEvaluation($real, $simulated);
+    }
+
+    /**
+     * @param  list<array{user_id: int, abnormal: bool, simulated: bool}>  $technicalSignals
+     * @param  list<array{user_id: int, abnormal: bool, simulated: bool}>  $reportSignals
+     * @param  array<string, int>  $baseExclusions
+     */
+    private function evaluatePerimeter(
+        string $zoneId,
+        CarbonImmutable $evaluated,
+        CarbonImmutable $windowStart,
+        array $settings,
+        int $minSubscribers,
+        float $minRatio,
+        int $windowMinutes,
+        array $technicalSignals,
+        array $reportSignals,
+        array $baseExclusions,
+        bool $simulated,
+    ): ZoneEvaluationResult {
+        $exclusions = $baseExclusions;
+        $technical = [];
+        $reports = [];
+        $opposite = 0;
+
+        foreach ($technicalSignals as $signal) {
+            if ((bool) $signal['simulated'] !== $simulated) {
+                $opposite++;
+
+                continue;
+            }
+            $technical[] = $signal;
+        }
+        foreach ($reportSignals as $signal) {
+            if ((bool) $signal['simulated'] !== $simulated) {
+                $opposite++;
+
+                continue;
+            }
+            $reports[] = $signal;
+        }
+        if ($opposite > 0) {
+            $exclusions['nature_opposee_exclue'] = ($exclusions['nature_opposee_exclue'] ?? 0) + $opposite;
+            ksort($exclusions);
+        }
+
+        $buckets = $this->aggregator->aggregate($technical, $reports);
         $sampleSize = 0;
         $abnormalSubscribers = 0;
         $technicalSignalCount = 0;
         $reportSignalCount = 0;
         $technicalAbnormalSubscribers = 0;
         $reportAbnormalSubscribers = 0;
-        $hasSimulated = false;
-        $hasReal = false;
 
         foreach ($buckets as $bucket) {
             if (! $bucket->admissible) {
@@ -100,18 +196,17 @@ class CorrelationEngine
             if ($bucket->reportAbnormal) {
                 $reportAbnormalSubscribers++;
             }
-            $hasSimulated = $hasSimulated || $bucket->hasSimulated;
-            $hasReal = $hasReal || $bucket->hasReal;
         }
 
+        $oppositePresent = $opposite > 0;
         $ratio = $sampleSize > 0 ? round($abnormalSubscribers / $sampleSize, 4) : null;
         $minSubscribersMet = $sampleSize >= $minSubscribers;
         $minRatioMet = $ratio !== null && ($abnormalSubscribers / $sampleSize) + 1e-12 >= $minRatio;
-        $mixed = $hasSimulated && $hasReal;
         $thresholdsMet = $minSubscribersMet && $minRatioMet;
+        $insufficientAfterFilter = $oppositePresent && $sampleSize < $minSubscribers;
         $reasons = [];
 
-        if ($sampleSize === 0) {
+        if ($sampleSize === 0 && ! $oppositePresent) {
             $reasons[] = 'absence_de_donnees';
         }
         if (! $minSubscribersMet) {
@@ -120,10 +215,13 @@ class CorrelationEngine
         if ($sampleSize > 0 && ! $minRatioMet) {
             $reasons[] = 'seuil_ratio_non_atteint';
         }
-        if ($mixed) {
+        if ($oppositePresent) {
             $reasons[] = 'donnees_mixtes_non_melangees';
         }
-        if ($thresholdsMet && ! $mixed) {
+        if ($insufficientAfterFilter) {
+            $reasons[] = 'evaluation_insuffisante_apres_filtrage';
+        }
+        if ($thresholdsMet) {
             $reasons[] = 'seuils_atteints';
         }
 
@@ -135,8 +233,6 @@ class CorrelationEngine
         } elseif ($reportAbnormalSubscribers > 0) {
             $source = 'signalements';
         }
-
-        $simulated = $hasSimulated && ! $hasReal;
 
         return new ZoneEvaluationResult(
             zoneId: $zoneId,
@@ -155,15 +251,17 @@ class CorrelationEngine
             minSubscribersMet: $minSubscribersMet,
             minRatioMet: $minRatioMet,
             thresholdsMet: $thresholdsMet,
-            candidate: $thresholdsMet && ! $mixed,
+            candidate: $thresholdsMet,
             reasons: $reasons,
             exclusions: $exclusions,
-            isSimulated: $simulated,
-            simulationLabel: $simulated ? Alert::SIMULATION_NOTICE : null,
-            mixedData: $mixed,
+            isSimulated: $simulated && $sampleSize > 0,
+            simulationLabel: $simulated && $sampleSize > 0 ? Alert::SIMULATION_NOTICE : null,
+            mixedData: $oppositePresent && $sampleSize > 0,
             minDistinctSubscribers: $minSubscribers,
             minAbnormalRatio: $minRatio,
             observationWindowMinutes: $windowMinutes,
+            insufficientAfterFilter: $insufficientAfterFilter,
+            perimeterSimulated: $simulated,
         );
     }
 
@@ -189,6 +287,7 @@ class CorrelationEngine
         float $minRatio,
         int $windowMinutes,
         array $reasons,
+        bool $simulated,
     ): ZoneEvaluationResult {
         return new ZoneEvaluationResult(
             zoneId: $zoneId,
@@ -216,6 +315,8 @@ class CorrelationEngine
             minDistinctSubscribers: $minSubscribers,
             minAbnormalRatio: $minRatio,
             observationWindowMinutes: $windowMinutes,
+            insufficientAfterFilter: false,
+            perimeterSimulated: $simulated,
         );
     }
 }

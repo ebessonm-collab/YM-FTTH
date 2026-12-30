@@ -34,6 +34,8 @@ final class ZoneEvaluationResult
         public readonly int $minDistinctSubscribers,
         public readonly float $minAbnormalRatio,
         public readonly int $observationWindowMinutes,
+        public readonly bool $insufficientAfterFilter = false,
+        public readonly bool $perimeterSimulated = false,
     ) {}
 
     /**
@@ -64,6 +66,8 @@ final class ZoneEvaluationResult
             'is_simulated' => $this->isSimulated,
             'simulation_label' => $this->simulationLabel,
             'mixed_data' => $this->mixedData,
+            'insufficient_after_filter' => $this->insufficientAfterFilter,
+            'perimeter_simulated' => $this->perimeterSimulated,
             'min_distinct_subscribers' => $this->minDistinctSubscribers,
             'min_abnormal_ratio' => $this->minAbnormalRatio,
             'observation_window_minutes' => $this->observationWindowMinutes,

@@ -108,7 +108,7 @@ class CorrelationFoundationsTest extends TestCase
 
         $indexes = collect(DB::select("SELECT indexname FROM pg_indexes WHERE tablename IN ('alerts', 'test_sessions', 'user_reports')"))
             ->pluck('indexname');
-        $this->assertTrue($indexes->contains('alerts_one_active_episode_per_zone_rule'));
+        $this->assertTrue($indexes->contains('alerts_one_active_episode_per_zone_rule_nature'));
         $this->assertTrue($indexes->contains('test_sessions_zone_finished_at_index'));
         $this->assertTrue($indexes->contains('user_reports_geographic_zone_id_status_created_at_index'));
     }

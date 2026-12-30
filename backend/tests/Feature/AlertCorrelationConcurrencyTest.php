@@ -166,6 +166,40 @@ class AlertCorrelationConcurrencyTest extends TestCase
         $this->assertSame(1, $active->observations()->count());
     }
 
+    public function test_concurrent_real_and_simulated_evaluations_keep_isolated_episodes(): void
+    {
+        $server = TestServer::query()->create([
+            'name' => 'Serveur de mesure prototype local',
+            'base_url' => 'http://127.0.0.1:8085',
+            'is_active' => true,
+            'is_simulated' => false,
+        ]);
+        $zone = GeographicZone::query()->create([
+            'code' => 'ZONE-ALERT-CONC-NATURE',
+            'name' => 'Zone concurrence natures fictive',
+            'is_simulated' => true,
+        ]);
+        $evaluatedAt = CarbonImmutable::parse('2026-12-30T18:00:00Z');
+        $this->seedZoneSubscribers($server, $zone, $evaluatedAt, simulated: false);
+        $this->seedZoneSubscribers($server, $zone, $evaluatedAt, simulated: true);
+
+        $script = base_path('tests/Support/concurrent_correlation_evaluate.php');
+        $env = $this->concurrencyEnv();
+        $first = new Process([PHP_BINARY, $script, $zone->id, $evaluatedAt->toIso8601String()], base_path(), $env);
+        $second = new Process([PHP_BINARY, $script, $zone->id, $evaluatedAt->toIso8601String()], base_path(), $env);
+        $first->start();
+        $second->start();
+        $first->wait();
+        $second->wait();
+
+        $this->assertTrue($first->isSuccessful(), $first->getErrorOutput().$first->getOutput());
+        $this->assertTrue($second->isSuccessful(), $second->getErrorOutput().$second->getOutput());
+        $this->assertSame(2, Alert::query()->where('episode_state', 'active')->count());
+        $this->assertSame(1, Alert::query()->where('episode_state', 'active')->where('is_simulated', false)->count());
+        $this->assertSame(1, Alert::query()->where('episode_state', 'active')->where('is_simulated', true)->count());
+        $this->assertSame('Simulation — données fictives', Alert::query()->where('is_simulated', true)->value('simulation_label'));
+    }
+
     private function seedZoneSubscribers(TestServer $server, GeographicZone $zone, CarbonImmutable $evaluatedAt, bool $simulated): void
     {
         for ($i = 0; $i < 10; $i++) {

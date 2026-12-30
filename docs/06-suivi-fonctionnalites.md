@@ -120,7 +120,7 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | Moteur de corrélation PR B | terminée | zone figée à la création ; `wifi` et `autre` exclus du calcul |
 | Job et épisodes PR C | terminée | persistance consécutive ; planificateur désactivé par défaut |
 | Dashboard alertes PR D | terminée | libellés français, indicateurs distincts, simulation par alerte ; pas de carte |
-| Séparation simulé / réel Phase A | terminée | nature d'épisode immuable ; changement de nature = `source_changed` puis nouvel épisode `a_qualifier` |
+| Séparation simulé / réel Phase A | en relecture | moteur `6.1.0` ; périmètres réel et simulé distincts ; `source_changed` seulement si la nature de l'épisode n'a plus de donnée admissible |
 | Regroupement par zone et période | terminée | fenêtre UTC inclusive, `finished_at` et soumission |
 | Comptage d'abonnés distincts | terminée | `sample_size`, `distinct_subscribers`, ratio |
 | Contrôle des serveurs de mesure | terminée | `unknown`, `unavailable` et `degraded` exclus |

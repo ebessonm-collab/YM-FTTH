@@ -7,7 +7,10 @@ Clore la Phase 6 en rendant immuable la nature simulée ou réelle d'un épisode
 ## 2. Travail réalisé
 
 - `refreshEpisode()` ne réécrit plus `is_simulated` ni `simulation_label`.
-- Si une évaluation porte des données homogènes d'une autre nature, ou un mélange, l'épisode actif est clos avec `episode_state=ended` et `observation_state=source_changed`.
+- Le moteur `6.1.0` évalue séparément les données réelles et simulées.
+- Une fenêtre mixte ne clôture pas un épisode tant que celui-ci conserve des données de sa propre nature.
+- `source_changed` ne s'applique que si l'épisode n'a plus aucune donnée admissible de sa nature et que l'autre nature est admissible.
+- Si cette autre nature est sous le seuil, aucun nouvel épisode n'est ouvert.
 - Ce n'est pas une disparition : `disparue` reste réservé à deux évaluations négatives.
 - L'événement append-only `episode_ended` porte le motif `source_changed`. `AuditLogger` enregistre `alert.episode_ended`.
 - Si l'évaluation est positive, un nouvel épisode `a_qualifier` s'ouvre avec la bonne nature.
@@ -57,7 +60,7 @@ cd web-dashboard && npm run build
 
 ## 6. Résultats
 
-- `php artisan test` : 199 tests, 1028 assertions, tous verts
+- `php artisan test` : 209 tests, 1079 assertions, tous verts
 - `go test ./... -count=1` : 18 tests verts
 - `flutter analyze` : aucun problème
 - `flutter test` : 7 tests verts

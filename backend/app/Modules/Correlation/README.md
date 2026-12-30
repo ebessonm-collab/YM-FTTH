@@ -8,8 +8,11 @@ Aucune alerte n'est confirmée automatiquement. Aucun incident n'est créé.
 Les valeurs 10 abonnés et 40 % sont expérimentales.
 Ce ne sont pas des seuils officiels de Moov Africa.
 
+Le moteur `6.1.0` évalue séparément les données réelles et simulées.
 La nature simulée ou réelle d'un épisode est immuable.
-Un changement de nature clôt l'épisode avec le motif `source_changed`
-et ouvre un nouvel épisode `a_qualifier` si l'évaluation est positive.
+Une fenêtre mixte ne déclenche pas `source_changed` tant que l'épisode
+conserve des données de sa propre nature.
+`source_changed` reste réservé au vrai changement de nature, lorsque
+l'épisode n'a plus aucune donnée admissible de sa nature.
 
 La zone utilisée est une zone déclarée de profil, pas une position certifiée.

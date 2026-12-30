@@ -231,6 +231,157 @@ class AlertEpisodeSourceSeparationTest extends TestCase
         $this->assertNoIncident();
     }
 
+    public function test_real_episode_ignores_an_arriving_simulated_session(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: false);
+        $this->evaluate();
+        $alert = Alert::query()->firstOrFail();
+
+        $later = $this->evaluatedAt->addMinute();
+        $this->completedSession($this->subscriber(), 'degradation_probable_connexion', simulated: true, finishedAt: $later);
+        $this->evaluate($later);
+
+        $alert->refresh();
+        $this->assertSame('active', $alert->episode_state);
+        $this->assertFalse($alert->is_simulated);
+        $this->assertNull($alert->simulation_label);
+        $this->assertSame('persistante', $alert->observation_state);
+        $this->assertSame(1, Alert::query()->count());
+        $this->assertSame(2, $alert->observations()->count());
+        $this->assertFalse(AlertEvent::query()->where('payload->reason', AlertEpisodeService::SOURCE_CHANGED)->exists());
+    }
+
+    public function test_simulated_episode_ignores_an_arriving_real_session(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: true);
+        $this->evaluate();
+        $alert = Alert::query()->firstOrFail();
+
+        $later = $this->evaluatedAt->addMinute();
+        $this->completedSession($this->subscriber(), 'degradation_probable_connexion', simulated: false, finishedAt: $later);
+        $this->evaluate($later);
+
+        $alert->refresh();
+        $this->assertSame('active', $alert->episode_state);
+        $this->assertTrue($alert->is_simulated);
+        $this->assertSame('Simulation — données fictives', $alert->simulation_label);
+        $this->assertSame(1, Alert::query()->count());
+        $this->assertSame(2, $alert->observations()->count());
+    }
+
+    public function test_mixed_window_with_enough_real_data_keeps_the_real_candidate(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: false);
+        $this->seedMeasuredSubscribers(2, 1, simulated: true);
+        $this->evaluate();
+
+        $alert = Alert::query()->where('is_simulated', false)->firstOrFail();
+        $this->assertSame('active', $alert->episode_state);
+        $this->assertSame('a_qualifier', $alert->status);
+        $this->assertSame(0, Alert::query()->where('is_simulated', true)->count());
+        $this->assertSame(10, $alert->observations()->firstOrFail()->sample_size);
+    }
+
+    public function test_mixed_window_with_enough_simulated_data_keeps_the_simulated_candidate(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: true);
+        $this->seedMeasuredSubscribers(2, 1, simulated: false);
+        $this->evaluate();
+
+        $alert = Alert::query()->where('is_simulated', true)->firstOrFail();
+        $this->assertSame('active', $alert->episode_state);
+        $this->assertSame('Simulation — données fictives', $alert->simulation_label);
+        $this->assertSame(0, Alert::query()->where('is_simulated', false)->count());
+        $this->assertSame(10, $alert->observations()->firstOrFail()->sample_size);
+    }
+
+    public function test_window_insufficient_after_filter_does_not_miss_or_reset_persistence(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: false);
+        $this->evaluate();
+        $this->evaluate($this->evaluatedAt->addMinutes(5));
+        $alert = Alert::query()->firstOrFail();
+        $this->assertSame('persistante', $alert->observation_state);
+
+        $later = $this->evaluatedAt->addMinutes(16);
+        $this->seedMeasuredSubscribers(3, 1, simulated: false, finishedAt: $later->subMinutes(3));
+        $this->seedMeasuredSubscribers(2, 1, simulated: true, finishedAt: $later->subMinutes(3));
+        $this->evaluate($later);
+
+        $alert->refresh();
+        $this->assertSame('active', $alert->episode_state);
+        $this->assertSame('persistante', $alert->observation_state);
+        $this->assertFalse($alert->is_simulated);
+        $this->assertSame(2, $alert->observations()->count());
+        $this->assertNull($alert->ended_at);
+    }
+
+    public function test_nature_change_under_threshold_closes_without_opening_a_new_episode(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: false);
+        $this->evaluate();
+        $old = Alert::query()->firstOrFail();
+        $observations = $old->observations()->count();
+
+        $later = $this->evaluatedAt->addMinutes(16);
+        $this->seedMeasuredSubscribers(3, 2, simulated: true, finishedAt: $later->subMinutes(3));
+        $this->evaluate($later);
+
+        $old->refresh();
+        $this->assertSame('ended', $old->episode_state);
+        $this->assertSame(AlertEpisodeService::SOURCE_CHANGED, $old->observation_state);
+        $this->assertFalse($old->is_simulated);
+        $this->assertSame($observations, $old->observations()->count());
+        $this->assertSame(1, Alert::query()->count());
+        $this->assertSame(0, Alert::query()->where('episode_state', 'active')->count());
+        $event = AlertEvent::query()->where('alert_id', $old->id)->where('event_type', 'episode_ended')->firstOrFail();
+        $this->assertSame(AlertEpisodeService::SOURCE_CHANGED, $event->payload['reason'] ?? null);
+    }
+
+    public function test_first_same_nature_negative_evaluation_keeps_the_episode_active(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: false);
+        $this->evaluate();
+        $alert = Alert::query()->firstOrFail();
+
+        $this->evaluate($this->evaluatedAt->addMinutes(16));
+
+        $alert->refresh();
+        $this->assertSame('active', $alert->episode_state);
+        $this->assertSame('nouvelle', $alert->observation_state);
+        $this->assertSame(2, $alert->observations()->count());
+        $miss = AlertObservation::query()
+            ->where('alert_id', $alert->id)
+            ->where('observed_at', $this->evaluatedAt->addMinutes(16))
+            ->firstOrFail();
+        $this->assertFalse((bool) $miss->payload['candidate']);
+    }
+
+    public function test_second_consecutive_same_nature_negative_evaluation_ends_as_disparue(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: false);
+        $this->evaluate();
+        $this->evaluate($this->evaluatedAt->addMinutes(16));
+        $this->evaluate($this->evaluatedAt->addMinutes(21));
+
+        $alert = Alert::query()->firstOrFail();
+        $this->assertSame('ended', $alert->episode_state);
+        $this->assertSame('disparue', $alert->observation_state);
+        $this->assertFalse($alert->is_simulated);
+    }
+
+    public function test_replaying_a_mixed_evaluation_is_idempotent(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4, simulated: false);
+        $this->seedMeasuredSubscribers(2, 1, simulated: true);
+        $this->evaluate();
+        $this->evaluate();
+
+        $this->assertSame(1, Alert::query()->count());
+        $this->assertSame(1, Alert::query()->firstOrFail()->observations()->count());
+        $this->assertFalse(Alert::query()->firstOrFail()->is_simulated);
+    }
+
     public function test_scheduler_stays_disabled_by_default(): void
     {
         $this->assertFalse((bool) config('correlation.scheduler_enabled'));

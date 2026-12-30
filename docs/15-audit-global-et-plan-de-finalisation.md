@@ -5,7 +5,7 @@
 **Périmètre :** lecture seule. Aucun code, migration, test ou workflow n'a été modifié pour produire cet audit.  
 **Règle :** une fonctionnalité n'est classée « fonctionne réellement » que si une suite a été exécutée. Aucune donnée réelle de Moov Africa n'est inventée. Aucune intégration aux systèmes internes de l'opérateur n'est prétendue.
 
-**Suivi Phase A :** l'audit ci-dessous décrit l'état au moment de la PR #13. La Phase A a ensuite été autorisée. Elle rend immuable la nature simulée ou réelle d'un épisode. Elle est réalisée dans la branche de clôture, en attente de revue. La Phase B n'est pas commencée.
+**Suivi Phase A :** l'audit ci-dessous décrit l'état au moment de la PR #13. La Phase A a ensuite été autorisée. Elle rend immuable la nature simulée ou réelle d'un épisode et sépare les périmètres réel et simulé. Elle est en relecture sur la PR #14. La Phase B n'est pas commencée.
 
 ## 1. État réel du projet
 
