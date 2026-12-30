@@ -8,7 +8,7 @@ Un résultat mesuré depuis le téléphone n'est pas une mesure officielle de Mo
 
 ## État
 
-Phase 4 : connexion Bearer Sanctum, test réel, historique, collecte Wi-Fi facultative, affichage du diagnostic (conclusion, confiance, hypothèses, limitations, recommandations). La perte de paquets reste « non disponible ».
+Phase 5 : connexion Bearer Sanctum, test réel, diagnostic, création et suivi des signalements, feedback, notifications in-app. La perte de paquets reste « non disponible ».
 
 URL par défaut sur émulateur Android : `http://10.0.2.2:8000/api/v1` et `http://10.0.2.2:8085`.
 

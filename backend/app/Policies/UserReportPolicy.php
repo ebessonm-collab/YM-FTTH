@@ -6,18 +6,15 @@ use App\Models\ReportAttachment;
 use App\Models\ReportComment;
 use App\Models\User;
 use App\Models\UserReport;
-use App\Support\PermissionCatalog;
+use App\Modules\Reports\ReportAccess;
 
 class UserReportPolicy
 {
+    public function __construct(private readonly ReportAccess $access) {}
+
     public function view(User $user, UserReport $report): bool
     {
-        if ($user->hasPermission(PermissionCatalog::REPORTS_READ_ANY)) {
-            return true;
-        }
-
-        return $user->hasPermission(PermissionCatalog::REPORTS_READ_SELF)
-            && $report->user_id === $user->id;
+        return $this->access->canView($user, $report);
     }
 
     public function viewComment(User $user, ReportComment $comment): bool
@@ -29,7 +26,10 @@ class UserReportPolicy
         }
 
         if ($comment->is_internal) {
-            return $user->hasPermission(PermissionCatalog::REPORTS_READ_ANY);
+            return $this->access->canWriteInternal($user, $report)
+                || $this->access->canQualify($user, $report)
+                || $user->hasPermission('reports.read.zone')
+                || $user->hasPermission('reports.read.all');
         }
 
         return true;

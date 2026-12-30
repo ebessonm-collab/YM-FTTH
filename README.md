@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phase 4 terminée. Préparation Phase 5 : conception des signalements rédigée, code non commencé.
+- **État :** Phase 5 implémentée, en attente de relecture. La Phase 6 n'est pas commencée.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -68,7 +68,8 @@ YM-FTTH/
 | [docs/09-modele-conceptuel.md](docs/09-modele-conceptuel.md) | Modèle conceptuel |
 | [docs/10-plan-et-criteres-acceptation.md](docs/10-plan-et-criteres-acceptation.md) | Plan et critères de chaque phase |
 | [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md) | Conception validée du moteur de diagnostic |
-| [docs/12-conception-signalements.md](docs/12-conception-signalements.md) | Conception validée des signalements, code non commencé |
+| [docs/12-conception-signalements.md](docs/12-conception-signalements.md) | Conception validée des signalements |
+| [docs/comptes-rendus/phase-5.md](docs/comptes-rendus/phase-5.md) | Compte rendu Phase 5 |
 | [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
 | [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
 | [docs/comptes-rendus/phase-2.md](docs/comptes-rendus/phase-2.md) | Compte rendu Phase 2 |
@@ -89,7 +90,7 @@ YM-FTTH/
 
 **Phase 4 — faite :** moteur de diagnostic Laravel, règles R1 à R10, confiance explicable, `GET /api/v1/tests/{id}/diagnosis`, affichage Flutter et consultation dashboard en lecture seule.
 
-**Préparation Phase 5 — conception validée :** [docs/12-conception-signalements.md](docs/12-conception-signalements.md). Le code des signalements n'est pas commencé.
+**Phase 5 — faite, en attente de relecture :** cycle de vie des signalements, feedback diagnostic, liste opérateur des tests, notifications in-app. Voir [docs/comptes-rendus/phase-5.md](docs/comptes-rendus/phase-5.md).
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 

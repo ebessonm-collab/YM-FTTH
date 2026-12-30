@@ -9,7 +9,9 @@ import 'package:moov_connect_ai/main.dart';
 import 'dart:convert';
 
 import 'package:moov_connect_ai/diagnosis_result_card.dart';
+import 'package:moov_connect_ai/reports_panel.dart';
 import 'package:moov_connect_ai/measurement_api.dart';
+import 'package:moov_connect_ai/reports_api.dart';
 import 'package:moov_connect_ai/token_store.dart';
 import 'package:moov_connect_ai/wifi_info.dart';
 
@@ -60,6 +62,16 @@ void main() {
           );
         }
 
+        if (request.method == 'GET' &&
+            (request.url.path.endsWith('/reports') ||
+                request.url.path.endsWith('/notifications'))) {
+          return http.Response(
+            '{"data":[],"meta":{"request_id":"x","demo_mode":true}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+
         if (request.url.path.endsWith('/auth/logout')) {
           return http.Response(
             '{"data":{"logged_out":true},"meta":{"request_id":"x","demo_mode":true}}',
@@ -91,6 +103,11 @@ void main() {
             measurementBaseUrl: 'http://10.0.2.2:8085',
             tokenStore: store,
           ),
+          reportsApi: ReportsApi(
+            client: client,
+            apiBaseUrl: 'http://10.0.2.2:8000/api/v1',
+            tokenStore: store,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -112,6 +129,11 @@ void main() {
       expect(find.textContaining('moov-connect-ai-api'), findsNothing);
       expect(find.textContaining('API : ok'), findsOneWidget);
       expect(find.text('Lancer un test réel'), findsOneWidget);
+      expect(find.text('Signalements'), findsOneWidget);
+      expect(
+        find.textContaining('Ce n\'est pas une panne confirmee'),
+        findsOneWidget,
+      );
       expect(find.textContaining('non disponible'), findsNothing);
       expect(await store.read(), 'test-token');
     },
@@ -379,6 +401,66 @@ void main() {
       );
     },
   );
+
+  testWidgets('le panneau de signalement pre-remplit sans imposer une cause', (
+    tester,
+  ) async {
+    final store = MemoryTokenStore();
+    await store.write('test-token');
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          (request.url.path.endsWith('/reports') ||
+              request.url.path.endsWith('/notifications'))) {
+        return http.Response(
+          '{"data":[],"meta":{"request_id":"x","demo_mode":true}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'POST' && request.url.path.endsWith('/reports')) {
+        expect(request.body, contains('"category":"wifi"'));
+        expect(request.body, isNot(contains('fibre')));
+        return http.Response(
+          '{"data":{"id":"r1","category":"wifi","status":"en_attente_de_qualification","subscriber_status_label":"En attente de qualification","description":"Je souhaite signaler un probleme de connexion.","disclaimer":"Declaration de l\'abonne. Ce n\'est pas une panne confirmee de Moov Africa.","zone_assignment":"affecte"},"meta":{"request_id":"x","demo_mode":true}}',
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response(
+        '{"error":{"code":"not_found","message":"introuvable"}}',
+        404,
+      );
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              ReportsPanel(
+                reportsApi: ReportsApi(
+                  client: client,
+                  apiBaseUrl: 'http://10.0.2.2:8000/api/v1',
+                  tokenStore: store,
+                ),
+                sessionId: '3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210',
+                conclusionCode: 'degradation_probable_wifi',
+                conclusionLabel: 'Degradation probable du Wi-Fi local',
+                hypotheses: const ['Signal Wi-Fi faible'],
+                limitations: const ['Perte de paquets non disponible'],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('n\'impose pas une cause'), findsOneWidget);
+    await tester.tap(find.text('Signaler depuis ce diagnostic'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Signalement enregistre'), findsOneWidget);
+  });
 }
 
 class _FailingWifiCollector implements WifiCollector {

@@ -3,6 +3,15 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchHealth, type HealthData } from '../api/health'
 import { fetchDiagnosis, type DiagnosisData } from '../api/diagnosis'
+import {
+  assignReportZone,
+  fetchOperatorReports,
+  fetchOperatorTests,
+  fetchReport,
+  qualifyReport,
+  type OperatorReport,
+  type OperatorTest,
+} from '../api/reports'
 import { getCurrentUser, logout } from '../auth/session'
 
 const router = useRouter()
@@ -21,6 +30,20 @@ const canReadDiagnosis = Boolean(
   user?.permissions.includes('diagnosis.read.all') ||
   user?.roles.includes('administrator'),
 )
+const canReadReports = Boolean(
+  user?.permissions.includes('reports.read.zone') ||
+  user?.permissions.includes('reports.read.all'),
+)
+const canQualify = Boolean(user?.permissions.includes('reports.qualify'))
+const canReadAllReports = Boolean(user?.permissions.includes('reports.read.all'))
+const reports = ref<OperatorReport[]>([])
+const unassignedReports = ref<OperatorReport[]>([])
+const selectedReport = ref<OperatorReport | null>(null)
+const reportError = ref('')
+const operatorTests = ref<OperatorTest[]>([])
+const qualifyStatus = ref('en_cours_analyse')
+const qualifyCategory = ref('wifi')
+const assignZoneId = ref('')
 
 async function loadHealth(): Promise<void> {
   loading.value = true
@@ -60,8 +83,58 @@ async function loadDiagnosis(): Promise<void> {
   }
 }
 
+async function loadReports(): Promise<void> {
+  if (!canReadReports) {
+    return
+  }
+  reportError.value = ''
+  try {
+    reports.value = (await fetchOperatorReports()).data
+    if (canReadAllReports) {
+      unassignedReports.value = (await fetchOperatorReports(true)).data
+    }
+    operatorTests.value = (await fetchOperatorTests()).data
+  } catch (error) {
+    reportError.value =
+      error instanceof Error ? error.message : 'Impossible de lire les signalements.'
+  }
+}
+
+async function openReport(id: string): Promise<void> {
+  try {
+    selectedReport.value = (await fetchReport(id)).data
+  } catch (error) {
+    reportError.value =
+      error instanceof Error ? error.message : 'Signalement introuvable.'
+  }
+}
+
+async function submitQualification(): Promise<void> {
+  if (!selectedReport.value || !canQualify) {
+    return
+  }
+  selectedReport.value = (
+    await qualifyReport(selectedReport.value.id, {
+      status: qualifyStatus.value,
+      qualified_category: qualifyCategory.value,
+    })
+  ).data
+  await loadReports()
+}
+
+async function submitAssignZone(): Promise<void> {
+  if (!selectedReport.value || !canReadAllReports || assignZoneId.value.trim() === '') {
+    return
+  }
+  selectedReport.value = (
+    await assignReportZone(selectedReport.value.id, assignZoneId.value.trim())
+  ).data
+  await loadReports()
+}
+
 onMounted(() => {
   void loadHealth()
+  void loadReports()
 })
 </script>
 
@@ -71,7 +144,7 @@ onMounted(() => {
 
     <header class="header">
       <div>
-        <p class="eyebrow">Phase 4 — consultation des diagnostics</p>
+        <p class="eyebrow">Phase 5 — signalements et diagnostics</p>
         <h1>Dashboard opérateur</h1>
       </div>
       <button type="button" class="secondary" @click="signOut">Déconnexion</button>
@@ -125,6 +198,77 @@ onMounted(() => {
         </ul>
         <p class="disclaimer">{{ diagnosis.disclaimer }}</p>
       </div>
+    </section>
+
+    <section class="card" v-if="canReadReports">
+      <h2>Signalements de la zone</h2>
+      <p>Un signalement est une déclaration d’abonné. Ce n’est pas une panne confirmée.</p>
+      <p v-if="reportError" class="error">{{ reportError }}</p>
+      <ul>
+        <li v-for="item in reports" :key="item.id">
+          <button type="button" class="secondary" @click="openReport(item.id)">
+            {{ item.status }} — {{ item.category }}
+          </button>
+        </li>
+      </ul>
+      <div v-if="canReadAllReports">
+        <h3>File des non affectés</h3>
+        <ul>
+          <li v-for="item in unassignedReports" :key="item.id">
+            <button type="button" class="secondary" @click="openReport(item.id)">
+              {{ item.status }} — non affecté
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div v-if="selectedReport" class="diagnosis">
+        <p>{{ selectedReport.disclaimer }}</p>
+        <p>{{ selectedReport.description }}</p>
+        <p>Statut : {{ selectedReport.status }}</p>
+        <p v-if="selectedReport.diagnosis_snapshot">Diagnostic associé conservé comme hypothèse.</p>
+        <div v-if="canQualify">
+          <label>
+            Nouveau statut
+            <select v-model="qualifyStatus">
+              <option value="en_cours_analyse">en_cours_analyse</option>
+              <option value="en_investigation">en_investigation</option>
+              <option value="resolu">resolu</option>
+              <option value="rejete">rejete</option>
+              <option value="cloture">cloture</option>
+            </select>
+          </label>
+          <label>
+            Catégorie qualifiée
+            <select v-model="qualifyCategory">
+              <option value="debit_faible">debit_faible</option>
+              <option value="latence">latence</option>
+              <option value="wifi">wifi</option>
+              <option value="coupures_ressenties">coupures_ressenties</option>
+              <option value="autre">autre</option>
+            </select>
+          </label>
+          <button type="button" @click="submitQualification">Enregistrer la qualification</button>
+        </div>
+        <p v-else>Lecture seule pour ce rôle.</p>
+        <div v-if="canReadAllReports && selectedReport.zone_assignment === 'non_affecte'">
+          <label>
+            Affecter une zone
+            <input v-model="assignZoneId" type="text" placeholder="UUID de zone" />
+          </label>
+          <button type="button" @click="submitAssignZone">Affecter</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" v-if="canReadReports">
+      <h2>Liste opérateur des tests</h2>
+      <p>Aucun nom ni e-mail n’est affiché. Perte de paquets : non disponible.</p>
+      <ul>
+        <li v-for="item in operatorTests" :key="item.id">
+          {{ item.id }} — {{ item.status }} — {{ item.conclusion_code ?? 'sans diagnostic' }} —
+          {{ item.packet_loss_label }}
+        </li>
+      </ul>
     </section>
 
     <section class="card" aria-live="polite">

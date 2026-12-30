@@ -237,3 +237,5 @@ Conception Phase 5 validée par Martial le 30 décembre 2026, détaillée dans [
 33. **Anti-doublon** : index unique partiel PostgreSQL, `23505` → `409`. **Validé.**
 34. **`report_events`** : append-only, trigger, transition atomique. **Validé.** Point d'attention : conservation de l'historique en cas de suppression de compte.
 35. **Zone manquante** : `non_affecte`, jamais de zone arbitraire, file réservée au rôle global. **Validé.**
+
+Implémentation Phase 5 : le cycle de vie des signalements suit ces décisions. Points encore à faire valider par Martial après relecture de la PR d'implémentation : sélecteur de pièces jointes côté Flutter, et conservation RGPD de `report_events` avant la Phase 9.

@@ -1,6 +1,11 @@
 # Module Reports
 
-Dossier réservé du monolithe modulaire Laravel.
+Cycle de vie des signalements de la Phase 5.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+- création manuelle ou depuis un diagnostic ;
+- machine à états, qualification, réouverture unique sous 7 jours ;
+- historique append-only `report_events` ;
+- pièces jointes privées, feedback diagnostic, notifications in-app.
+
+Un signalement reste une déclaration d'abonné. Il ne crée ni alerte ni incident.
+Voir `docs/12-conception-signalements.md`.

@@ -6,7 +6,7 @@ Interface des équipes : vue générale, alertes, cartographie, incidents et ana
 
 ## État
 
-Phase 4 : Vue.js 3, cookies Sanctum, consultation en lecture seule d'un diagnostic par identifiant de session, selon les rôles autorisés. Les écrans métier complets restent en Phase 7.
+Phase 5 : Vue.js 3, cookies Sanctum, file des signalements de zone, qualification selon le rôle, liste opérateur des tests. Les écrans métier complets restent en Phase 7.
 
 ## Lancement local
 

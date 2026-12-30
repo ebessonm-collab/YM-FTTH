@@ -68,9 +68,9 @@ class DemoDataSeeder extends Seeder
         $accounts = [
             ['email' => 'abonne.demo@example.test', 'name' => 'Abonné Démo', 'role' => 'subscriber', 'zone' => 'ZONE-DEMO-NORD'],
             ['email' => 'abonne.sud.demo@example.test', 'name' => 'Abonné Démo Sud', 'role' => 'subscriber', 'zone' => 'ZONE-DEMO-SUD'],
-            ['email' => 'support.demo@example.test', 'name' => 'Support Démo', 'role' => 'support_agent', 'zone' => null],
-            ['email' => 'analyste.demo@example.test', 'name' => 'Analyste Démo', 'role' => 'analyst', 'zone' => null],
-            ['email' => 'superviseur.demo@example.test', 'name' => 'Superviseur Démo', 'role' => 'supervisor', 'zone' => null],
+            ['email' => 'support.demo@example.test', 'name' => 'Support Démo', 'role' => 'support_agent', 'zone' => 'ZONE-DEMO-NORD'],
+            ['email' => 'analyste.demo@example.test', 'name' => 'Analyste Démo', 'role' => 'analyst', 'zone' => 'ZONE-DEMO-NORD'],
+            ['email' => 'superviseur.demo@example.test', 'name' => 'Superviseur Démo', 'role' => 'supervisor', 'zone' => 'ZONE-DEMO-NORD'],
             ['email' => 'admin.demo@example.test', 'name' => 'Admin Démo', 'role' => 'administrator', 'zone' => null],
         ];
 

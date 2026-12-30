@@ -1,8 +1,8 @@
 # Contrats API — Moov Connect AI
 
-**Phase :** préparation Phase 5 — conception validée, code Phase 5 non commencé  
+**Phase :** Phase 5 — signalements  
 **Préfixe :** `/api/v1`  
-**Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2, d'isolation, de sessions de test, d'historique et de diagnostic sont implémentées. Le signalement complet et le dashboard métier Phase 7 restent un contrat.
+**Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2, d'isolation, de sessions de test, d'historique, de diagnostic et de signalements Phase 5 sont implémentées. Le dashboard métier Phase 7 reste un contrat.
 
 Ce document ajuste la liste du document 8 du [dossier de lancement](00-dossier-de-lancement.md). Les ajouts sont marqués. Martial a validé la structure générale le 30 décembre 2026, avec les cinq précisions ci-dessous.
 
@@ -154,9 +154,9 @@ Les informations d'abonnement saisies par l'abonné sont déclaratives. Elles ne
 | GET | `/tests/{id}` | 3 | Session, mesures, statut |
 | POST | `/tests/{id}/results` | 3 | Résultats après le trafic direct vers le serveur de mesure |
 | GET | `/tests/{id}/diagnosis` | 4 | Diagnostic explicable. Implémenté. |
-| POST | `/tests/{id}/feedback` | 5 | Validé : un retour par diagnostic, non modifiable, aucun réentraînement. Non implémenté. |
-| GET | `/tests/{id}/feedback` | 5 | Validé. Non implémenté. |
-| GET | `/operator/tests` | 5 | Validé : liste isolée par zone, sans nom ni e-mail. Non implémenté. |
+| POST | `/tests/{id}/feedback` | 5 | Implémenté : un retour par diagnostic, non modifiable, aucun réentraînement. |
+| GET | `/tests/{id}/feedback` | 5 | Implémenté. Titulaire seulement. |
+| GET | `/operator/tests` | 5 | Implémenté : liste isolée par zone, sans nom ni e-mail. |
 
 ### 4.1. `POST /tests`
 
@@ -283,15 +283,18 @@ Le diagnostic est déclenché après l'enregistrement des résultats. Si le mote
 
 | Méthode | Chemin | Phase | Notes |
 | --- | --- | --- | --- |
-| POST | `/reports` | 5 | Validé : création transactionnelle, index unique partiel, `409` si doublon ouvert. Non implémenté. |
-| GET | `/reports` | 2-5 | Phase 2 : lecture isolée. Validé Phase 5 : support limité à sa zone. |
-| GET | `/reports/{id}` | 2-5 | 404 si le signalement n'appartient pas à l'abonné |
-| POST | `/reports/{id}/comments` | 5 | Validé. Commentaire interne jamais renvoyé à l'abonné. |
-| POST | `/reports/{id}/attachments` | 5 | Validé : 5 Mo par fichier, MIME réel et magic bytes, nom serveur. |
+| POST | `/reports` | 5 | Implémenté : création transactionnelle, index unique partiel, `409` si doublon ouvert. |
+| GET | `/reports` | 2-5 | Lecture isolée. Support limité à sa zone. |
+| GET | `/reports/{id}` | 2-5 | 404 hors périmètre |
+| POST | `/reports/{id}/comments` | 5 | Implémenté. Commentaire interne jamais renvoyé à l'abonné. |
+| POST | `/reports/{id}/attachments` | 5 | Implémenté : 5 Mo par fichier, MIME réel et magic bytes, nom serveur. |
 | GET | `/reports/{id}/attachments/{attachment}` | 2-5 | Téléchargement authentifié, contrôle revérifié à chaque requête. |
-| GET | `/operator/reports` | 5 | Validé : file de zone ; non affectés réservés à `reports.read.all`. |
-| PATCH | `/operator/reports/{id}` | 5 | Validé : qualification et statut, événement atomique. Non implémenté. |
-| POST | `/operator/reports/{id}/assign-zone` | 5 | Validé : affectation par rôle global, tracée. Non implémenté. |
+| POST | `/reports/{id}/reopen` | 5 | Implémenté : une réouverture, sous 7 jours. |
+| GET | `/operator/reports` | 5 | Implémenté : file de zone ; non affectés réservés à `reports.read.all`. |
+| PATCH | `/operator/reports/{id}` | 5 | Implémenté : qualification et statut, événement atomique. |
+| POST | `/operator/reports/{id}/assign-zone` | 5 | Implémenté : affectation par rôle global, tracée. |
+| GET | `/notifications` | 5 | Implémenté : notifications in-app. |
+| POST | `/notifications/{id}/read` | 5 | Implémenté. |
 
 Statuts : `nouveau`, `en_attente_de_qualification`, `en_cours_analyse`, `en_investigation`, `resolu`, `rejete`, `cloture`.
 
@@ -511,4 +514,4 @@ Pourquoi `health` reste public :
 
 Si la base ou PostGIS ne répond pas, le statut HTTP est `503` et `data.status` vaut `degraded`.
 
-`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 4, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.
+`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 5, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.

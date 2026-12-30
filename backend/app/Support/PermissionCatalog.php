@@ -12,6 +12,8 @@ class PermissionCatalog
 
     public const TESTS_READ_SELF = 'tests.read.self';
 
+    public const TESTS_READ_ZONE = 'tests.read.zone';
+
     public const DIAGNOSIS_READ_ZONE = 'diagnosis.read.zone';
 
     public const DIAGNOSIS_READ_ALL = 'diagnosis.read.all';
@@ -20,9 +22,13 @@ class PermissionCatalog
 
     public const TEST_SERVERS_MANAGE = 'test_servers.manage';
 
+    public const REPORTS_CREATE_SELF = 'reports.create.self';
+
     public const REPORTS_READ_SELF = 'reports.read.self';
 
-    public const REPORTS_READ_ANY = 'reports.read.any';
+    public const REPORTS_READ_ZONE = 'reports.read.zone';
+
+    public const REPORTS_READ_ALL = 'reports.read.all';
 
     public const REPORTS_QUALIFY = 'reports.qualify';
 
@@ -62,12 +68,15 @@ class PermissionCatalog
             self::PROFILE_UPDATE_SELF => 'Mettre à jour son profil',
             self::TESTS_CREATE_SELF => 'Créer ses sessions de test',
             self::TESTS_READ_SELF => 'Lire ses sessions de test',
+            self::TESTS_READ_ZONE => 'Lire les tests de son périmètre géographique',
             self::DIAGNOSIS_READ_ZONE => 'Lire les diagnostics de son périmètre géographique',
             self::DIAGNOSIS_READ_ALL => 'Lire les diagnostics de toutes les zones',
             self::DIAGNOSIS_SETTINGS_MANAGE => 'Gérer les paramètres de diagnostic',
             self::TEST_SERVERS_MANAGE => 'Gérer les serveurs de mesure',
+            self::REPORTS_CREATE_SELF => 'Créer ses signalements',
             self::REPORTS_READ_SELF => 'Lire ses signalements',
-            self::REPORTS_READ_ANY => 'Lire les signalements autorisés',
+            self::REPORTS_READ_ZONE => 'Lire les signalements de son périmètre géographique',
+            self::REPORTS_READ_ALL => 'Lire les signalements de toutes les zones',
             self::REPORTS_QUALIFY => 'Qualifier un signalement',
             self::ALERTS_READ => 'Lire les alertes',
             self::ALERTS_CONFIRM => 'Confirmer une alerte',
@@ -100,6 +109,7 @@ class PermissionCatalog
                     self::PROFILE_UPDATE_SELF,
                     self::TESTS_CREATE_SELF,
                     self::TESTS_READ_SELF,
+                    self::REPORTS_CREATE_SELF,
                     self::REPORTS_READ_SELF,
                     self::INCIDENTS_READ_PUBLISHED_ZONE,
                 ],
@@ -109,8 +119,9 @@ class PermissionCatalog
                 'permissions' => [
                     self::OPERATOR_ACCESS,
                     self::PROFILE_READ_SELF,
-                    self::REPORTS_READ_ANY,
+                    self::REPORTS_READ_ZONE,
                     self::REPORTS_QUALIFY,
+                    self::TESTS_READ_ZONE,
                     self::INCIDENTS_READ,
                     self::DIAGNOSIS_READ_ZONE,
                 ],
@@ -120,6 +131,8 @@ class PermissionCatalog
                 'permissions' => [
                     self::OPERATOR_ACCESS,
                     self::PROFILE_READ_SELF,
+                    self::REPORTS_READ_ZONE,
+                    self::TESTS_READ_ZONE,
                     self::DIAGNOSIS_READ_ZONE,
                     self::ALERTS_READ,
                     self::ALERTS_CONFIRM,
@@ -133,7 +146,9 @@ class PermissionCatalog
                 'permissions' => [
                     self::OPERATOR_ACCESS,
                     self::PROFILE_READ_SELF,
-                    self::REPORTS_READ_ANY,
+                    self::REPORTS_READ_ZONE,
+                    self::REPORTS_QUALIFY,
+                    self::TESTS_READ_ZONE,
                     self::ALERTS_READ,
                     self::INCIDENTS_READ,
                     self::INCIDENTS_CREATE_MANUAL,
