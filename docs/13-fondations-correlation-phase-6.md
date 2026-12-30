@@ -68,9 +68,9 @@ Aucune route de qualification n'est créée dans cette PR.
 
 L'index existant `user_reports (geographic_zone_id, status, created_at)` est conservé, sans doublon.
 
-## Hors périmètre
+## Hors périmètre de la PR A
 
-- moteur de corrélation
+- moteur de corrélation (traité ensuite dans la PR B)
 - job de détection
 - génération d'alertes
 - routes et écrans d'alertes
