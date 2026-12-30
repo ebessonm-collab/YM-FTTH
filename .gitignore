@@ -1,0 +1,99 @@
+# Secrets et environnements locaux
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+auth.json
+
+# Laravel / PHP
+/backend/vendor/
+/backend/node_modules/
+/backend/public/hot
+/backend/public/storage
+/backend/storage/*.key
+/backend/storage/pail
+/backend/storage/logs/*
+/backend/storage/framework/cache/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/bootstrap/cache/*.php
+/backend/.phpunit.result.cache
+/backend/.phpunit.cache
+Homestead.json
+Homestead.yaml
+
+# Flutter / Dart
+/mobile/.dart_tool/
+/mobile/.flutter-plugins
+/mobile/.flutter-plugins-dependencies
+/mobile/.packages
+/mobile/.pub-cache/
+/mobile/.pub/
+/mobile/build/
+/mobile/.idea/
+/mobile/*.iml
+/mobile/android/.gradle/
+/mobile/android/local.properties
+/mobile/android/app/debug
+/mobile/android/app/profile
+/mobile/android/app/release
+/mobile/ios/Pods/
+/mobile/ios/.symlinks/
+/mobile/ios/Flutter/Flutter.framework
+/mobile/ios/Flutter/Flutter.podspec
+/mobile/coverage/
+
+# Node / Vue.js
+/web-dashboard/node_modules/
+/web-dashboard/dist/
+/web-dashboard/dist-ssr/
+/web-dashboard/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python
+/analytics/.venv/
+/analytics/venv/
+/analytics/__pycache__/
+/analytics/**/__pycache__/
+/analytics/*.py[cod]
+/analytics/.pytest_cache/
+/analytics/.mypy_cache/
+/analytics/.ruff_cache/
+/analytics/.coverage
+/analytics/htmlcov/
+/analytics/*.egg-info/
+
+# Serveur de mesure
+/measurement/node_modules/
+/measurement/vendor/
+/measurement/.venv/
+/measurement/build/
+/measurement/dist/
+
+# Docker / données locales
+/infra/.env
+/infra/postgres-data/
+
+# IDE et OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Journaux et caches
+*.log
+*.tmp
+.cache/
+coverage/
