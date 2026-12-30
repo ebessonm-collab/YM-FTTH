@@ -227,3 +227,9 @@ Encore ouvertes après l'implémentation Phase 4, à faire valider par Martial a
 26. **Retour `POST /tests/{id}/feedback`** : reporté à la Phase 5, **validé par Martial.**
 27. **Liste opérateur des tests** : reportée à la Phase 5, **validé par Martial.**
 28. **Isolation géographique des diagnostics** : analyste, superviseur et support limités à leur zone. Seul `diagnosis.read.all` voit toutes les zones.
+
+Propositions Phase 5, non validées, détaillées dans [12-conception-signalements.md](12-conception-signalements.md) :
+
+29. **Périmètre Phase 5** : signalements, feedback, liste opérateur des tests, notifications in-app. Pas de corrélation ni d'incident automatique.
+30. **`reports.read.any`** : le remplacer par une lecture de zone et une lecture globale.
+31. **Pièces jointes, réouverture, rôle de l'analyste** : voir les décisions 3, 5 et 6 de `docs/12`.
