@@ -1,7 +1,7 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase 0, 30 décembre 2026  
-**Règle :** une fonctionnalité n'est « terminée » qu'après test. Aucune fonctionnalité applicative n'est terminée à ce stade.
+**Dernière mise à jour :** Phase 1, 30 décembre 2026  
+**Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
 
@@ -11,27 +11,36 @@ Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
 | --- | --- | --- |
 | Dépôt Git | terminée | Dépôt `ebessonm-collab/YM-FTTH`, base `main` |
 | Dossier de lancement versionné | terminée | [00-dossier-de-lancement.md](00-dossier-de-lancement.md) |
+| Prompt de lancement versionné | terminée | [00b-prompt-de-lancement.md](00b-prompt-de-lancement.md) |
 | Arborescence du monorepo | terminée | README racine et README de dossiers |
 | Environnements documentés | terminée | [02-environnements.md](02-environnements.md) |
 | Architecture rédigée | terminée | [01-architecture.md](01-architecture.md) |
+| Analyse critique et vision reformulée | terminée | [07-analyse-critique.md](07-analyse-critique.md) |
+| Modules et dépendances | terminée | [08-modules-et-dependances.md](08-modules-et-dependances.md) |
+| Modèle conceptuel | terminée | [09-modele-conceptuel.md](09-modele-conceptuel.md) |
+| Plan et critères de chaque phase | terminée | [10-plan-et-criteres-acceptation.md](10-plan-et-criteres-acceptation.md) |
 | Conventions | terminée | [03-conventions.md](03-conventions.md) |
-| Premiers contrats API | cadrée | [04-contrats-api.md](04-contrats-api.md), non implémentés |
+| Premiers contrats API | cadrée | [04-contrats-api.md](04-contrats-api.md) |
 | Ambiguïtés et risques | terminée | [05-ambiguites-et-risques.md](05-ambiguites-et-risques.md) |
-| Docker Compose PostgreSQL + PostGIS | cadrée | Fichiers présents dans `infra/`, démarrage à vérifier sur le poste Windows |
-| Squelettes Laravel, Flutter, Vue.js | non commencée | Phase 1 |
+| Compte rendu Phase 0 | terminée | [comptes-rendus/phase-0.md](comptes-rendus/phase-0.md) |
 
 ## Phase 1 — Socle technique
 
-| Élément | État |
-| --- | --- |
-| Installer Laravel | non commencée |
-| Installer Flutter | non commencée |
-| Initialiser Vue.js | non commencée |
-| Configurer PostgreSQL et PostGIS avec l'API | non commencée |
-| Migrations initiales | non commencée |
-| Environnements des composants | non commencée |
-| `GET /api/v1/health` | non commencée |
-| Les composants communiquent | non commencée |
+| Élément | État | Preuve |
+| --- | --- | --- |
+| Installer Laravel 13 | terminée | `backend/`, Laravel Framework 13.50.0, PHP 8.5.14 |
+| Installer Flutter | terminée | `mobile/`, Flutter 3.50.4, `flutter analyze` et `flutter test` verts |
+| Initialiser Vue.js | terminée | `web-dashboard/`, `npm run build` et test Vitest verts |
+| Configurer PostgreSQL et PostGIS avec l'API | terminée | Docker Compose healthy, `PostGIS_Version()` = 3.7, health API `database=ok`, `postgis=ok` |
+| Migrations initiales | terminée | tables techniques Laravel, Sanctum, extension PostGIS |
+| Environnements des composants | terminée | `.env.example` alignés |
+| Sanctum installé | terminée | `laravel/sanctum` v4.5.0, `meta` refuse un appel anonyme |
+| `GET /api/v1/health` | terminée | tests Feature + appel HTTP réel |
+| `GET /api/v1/meta` protégé | terminée | 401 sans jeton, 200 avec jeton Sanctum de test |
+| Les composants communiquent | terminée | dashboard et mobile appellent health ; health joint la base |
+| Compte rendu Phase 1 | terminée | [comptes-rendus/phase-1.md](comptes-rendus/phase-1.md) |
+
+Non testé sur cette machine d'agent : exécution réelle dans un émulateur Android ou sur un téléphone. L'écran Flutter a été testé par widget test avec un client HTTP simulé de test, distinct d'une mesure réseau.
 
 ## Phase 2 — Authentification et utilisateurs
 
@@ -44,6 +53,7 @@ Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
 | Protection des routes | non commencée |
 | Profil, appareils, consentement | non commencée |
 | Comptes de démonstration distincts | non commencée |
+| Schéma métier complet | non commencée |
 
 ## Phase 3 — Mesures réseau
 
@@ -121,5 +131,5 @@ Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
 | --- | --- |
 | Jeux de données synthétiques identifiés | non commencée |
 | Journal d'audit | non commencée |
-| Limitation du nombre de requêtes | non commencée |
+| Limitation du nombre de requêtes | en cours | health limité ; le reste viendra avec l'auth et les tests |
 | Sauvegardes de base | non commencée |

@@ -1,8 +1,8 @@
 # Contrats API initiaux — Moov Connect AI
 
-**Phase :** 0 — Cadrage  
+**Phase :** 1 — Socle technique  
 **Préfixe :** `/api/v1`  
-**Statut :** contrat à développer, aucune route n'est implémentée à ce stade
+**Statut :** `GET /api/v1/health` et `GET /api/v1/meta` sont implémentés. Les autres routes restent un contrat.
 
 Ce document ajuste la liste du document 8 du [dossier de lancement](00-dossier-de-lancement.md) pour la rendre cohérente avec le modèle de données, les rôles et le flux de mesure. Les ajouts sont marqués. Les endpoints non listés ici pourront être ajoutés plus tard, après mise à jour de ce fichier.
 
@@ -10,7 +10,7 @@ Ce document ajuste la liste du document 8 du [dossier de lancement](00-dossier-d
 
 ### 1.1. Authentification
 
-- Proposition Phase 1 / 2 : Laravel Sanctum, jetons Bearer pour Flutter, cookies SPA ou jetons pour Vue.js. Choix à confirmer, voir [05-ambiguites-et-risques.md](05-ambiguites-et-risques.md).
+- Décision validée : Laravel Sanctum. Jetons Bearer pour Flutter. Cookies SPA ou jetons pour Vue.js, à brancher en Phase 2.
 - En-tête : `Authorization: Bearer <token>`
 - En-tête de corrélation : `X-Request-Id` renvoyé dans chaque réponse.
 
@@ -317,20 +317,30 @@ Le test lancé par l'abonné de démonstration depuis son téléphone vers le se
 
 ## 14. Santé du socle, Phase 1
 
-Premier endpoint prévu pour prouver que les composants communiquent :
+Le prompt de lancement exige qu'aucun endpoint ne soit non protégé. La seule exception documentée est la santé publique, parce que le dashboard, le mobile, un script de supervision ou Docker doivent pouvoir savoir si l'API répond avant toute authentification. Cette exception est volontairement étroite.
 
-| Méthode | Chemin | Auth |
-| --- | --- | --- |
-| GET | `/api/v1/health` | Non |
+| Méthode | Chemin | Auth | Protection |
+| --- | --- | --- | --- |
+| GET | `/api/v1/health` | Non | Endpoint minimal, aucune donnée sensible, limitation de débit |
+| GET | `/api/v1/meta` | Sanctum | Refus `401` sans jeton |
 
-Réponse cible :
+Pourquoi `health` reste public :
+
+- il ne renvoie ni secret, ni configuration interne, ni donnée personnelle ;
+- il sert uniquement à prouver que les composants communiquent ;
+- il est limité à `HEALTH_RATE_LIMIT_PER_MINUTE` requêtes par minute et par adresse, 30 par défaut ;
+- tout autre endpoint, y compris `meta`, exige Sanctum.
+
+Réponse réelle observée en Phase 1 :
 
 ```json
 {
   "data": {
     "status": "ok",
     "service": "moov-connect-ai-api",
-    "database": "ok"
+    "version": "0.1.0",
+    "database": "ok",
+    "postgis": "ok"
   },
   "meta": {
     "request_id": "9f3c2a1e-6b70-4d2a-9c11-0b7e4d8a21f0",
@@ -339,4 +349,6 @@ Réponse cible :
 }
 ```
 
-Cet endpoint n'existe pas encore.
+Si la base ou PostGIS ne répond pas, le statut HTTP est `503` et `data.status` vaut `degraded`.
+
+`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.

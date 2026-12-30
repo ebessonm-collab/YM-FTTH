@@ -1,13 +1,18 @@
 # Documentation — Moov Connect AI
 
-Lire d'abord le [dossier de lancement](00-dossier-de-lancement.md), puis les documents de cadrage.
+Lire d'abord le [dossier de lancement](00-dossier-de-lancement.md), puis le [prompt de lancement](00b-prompt-de-lancement.md), puis les documents de cadrage.
 
 1. [00 — Dossier de lancement](00-dossier-de-lancement.md)
-2. [01 — Architecture](01-architecture.md)
-3. [02 — Environnements](02-environnements.md)
-4. [03 — Conventions](03-conventions.md)
-5. [04 — Contrats API](04-contrats-api.md)
-6. [05 — Ambiguïtés et risques](05-ambiguites-et-risques.md)
-7. [06 — Suivi des fonctionnalités](06-suivi-fonctionnalites.md)
-
-La Phase 0 documente le projet. Elle n'implémente pas les applications.
+2. [00b — Prompt de lancement](00b-prompt-de-lancement.md)
+3. [01 — Architecture](01-architecture.md)
+4. [02 — Environnements](02-environnements.md)
+5. [03 — Conventions](03-conventions.md)
+6. [04 — Contrats API](04-contrats-api.md)
+7. [05 — Ambiguïtés et risques](05-ambiguites-et-risques.md)
+8. [06 — Suivi des fonctionnalités](06-suivi-fonctionnalites.md)
+9. [07 — Analyse critique et vision reformulée](07-analyse-critique.md)
+10. [08 — Modules et dépendances](08-modules-et-dependances.md)
+11. [09 — Modèle conceptuel](09-modele-conceptuel.md)
+12. [10 — Plan et critères d'acceptation](10-plan-et-criteres-acceptation.md)
+13. [Compte rendu Phase 0](comptes-rendus/phase-0.md)
+14. [Compte rendu Phase 1](comptes-rendus/phase-1.md)

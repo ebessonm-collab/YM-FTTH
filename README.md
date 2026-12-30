@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phase 0 terminée (cadrage et initialisation). Aucune application n'est encore générée.
+- **État :** Phase 1 terminée (socle technique). Les composants communiquent. L'authentification complète, les mesures réelles et le diagnostic ne sont pas encore implémentés.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -37,57 +37,62 @@ Détail : [docs/01-architecture.md](docs/01-architecture.md).
 
 ```
 YM-FTTH/
-├── backend/            API Laravel — Phase 1
-├── mobile/             Application Flutter — Phase 1
-├── web-dashboard/      Dashboard Vue.js — Phase 1
+├── backend/            API Laravel 13
+├── mobile/             Application Flutter, Android d'abord
+├── web-dashboard/      Dashboard Vue.js 3
 ├── analytics/          Moteur Python — phases d'analyse
 ├── measurement/        Serveur de mesure — Phase 3
 ├── infra/              Docker Compose PostgreSQL + PostGIS
 ├── data/               Jeux de démonstration simulés
 ├── docs/               Documentation
-├── scripts/            Scripts d'aide
+├── scripts/            Scripts d'aide Windows et bash
 ├── .editorconfig
 ├── .gitignore
 └── README.md
 ```
-
-Chaque dossier de composant contient un README qui décrit son rôle et le travail prévu en Phase 1.
 
 ## Documentation
 
 | Document | Contenu |
 | --- | --- |
 | [docs/00-dossier-de-lancement.md](docs/00-dossier-de-lancement.md) | Dossier de lancement source |
+| [docs/00b-prompt-de-lancement.md](docs/00b-prompt-de-lancement.md) | Prompt de lancement de Martial |
 | [docs/01-architecture.md](docs/01-architecture.md) | Architecture cible |
 | [docs/02-environnements.md](docs/02-environnements.md) | Environnements et variables |
 | [docs/03-conventions.md](docs/03-conventions.md) | Conventions de travail |
-| [docs/04-contrats-api.md](docs/04-contrats-api.md) | Contrats API initiaux |
-| [docs/05-ambiguites-et-risques.md](docs/05-ambiguites-et-risques.md) | Ambiguïtés, risques, décisions ouvertes |
+| [docs/04-contrats-api.md](docs/04-contrats-api.md) | Contrats API |
+| [docs/05-ambiguites-et-risques.md](docs/05-ambiguites-et-risques.md) | Ambiguïtés, risques, décisions |
 | [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md) | Suivi par phase |
+| [docs/07-analyse-critique.md](docs/07-analyse-critique.md) | Analyse critique et vision reformulée |
+| [docs/08-modules-et-dependances.md](docs/08-modules-et-dependances.md) | Modules et dépendances |
+| [docs/09-modele-conceptuel.md](docs/09-modele-conceptuel.md) | Modèle conceptuel |
+| [docs/10-plan-et-criteres-acceptation.md](docs/10-plan-et-criteres-acceptation.md) | Plan et critères de chaque phase |
+| [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
+| [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
 
 ## État d'avancement
 
-**Phase 0 — faite :** dépôt, arborescence, documentation de cadrage, conventions, contrats initiaux, Docker Compose de base.
+**Phase 0 — faite :** cadrage, documentation, arborescence.
 
-**Phase 1 — non commencée :** installer Laravel, Flutter et Vue.js, brancher PostgreSQL + PostGIS, premières API, faire communiquer les composants.
+**Phase 1 — faite :** Laravel 13, Vue.js, Flutter, PostgreSQL + PostGIS, `GET /api/v1/health` public minimal, `GET /api/v1/meta` protégé par Sanctum, dashboard et mobile qui lisent la santé.
+
+**Phase 2 — non commencée :** base métier et authentification.
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 
-## Prérequis prévus pour la Phase 1
+## Prérequis Windows
 
 Poste de référence : Windows, VS Code, projets dans `D:\PROJETS`, PHP 8.5.
 
 - Git
-- PHP 8.5 avec `pdo_pgsql` et `pgsql`
+- PHP 8.5 avec `pdo_pgsql`, `pgsql`, `openssl`, `mbstring`, `tokenizer`, `xml`, `ctype`, `json`, `bcmath`, `fileinfo`
 - Composer 2
-- Node.js LTS
-- Flutter SDK et Android SDK
-- Python 3.12 ou plus récent
-- Docker Desktop, recommandé pour PostgreSQL + PostGIS
+- Node.js 22.18+ ou 24.12+ (LTS recommandé)
+- Flutter SDK 3.50+ et Android Studio / SDK
+- Python 3.12 ou plus récent, utile plus tard pour `analytics/`
+- Docker Desktop, pour PostgreSQL + PostGIS
 
-Laravel 13 est le choix proposé, compatible avec PHP 8.5.
-
-## Commandes prévues
+## Installation et lancement pas à pas
 
 ### Cloner le dépôt
 
@@ -97,41 +102,72 @@ git clone https://github.com/ebessonm-collab/YM-FTTH.git
 cd YM-FTTH
 ```
 
-### Préparer la base, déjà possible
+### Préparer le socle
+
+```powershell
+cd D:\PROJETS\YM-FTTH
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
+```
+
+Ou manuellement :
 
 ```powershell
 cd D:\PROJETS\YM-FTTH\infra
 copy .env.example .env
 docker compose up -d
-docker compose ps
+
+cd D:\PROJETS\YM-FTTH\backend
+copy .env.example .env
+composer install
+php artisan key:generate
+php artisan migrate
+
+cd D:\PROJETS\YM-FTTH\web-dashboard
+copy .env.example .env
+npm install
 ```
 
-### Phase 1, après validation du cadrage
+### Lancer les composants
 
-Les commandes exactes seront exécutées et vérifiées pendant la Phase 1. Intention :
+Dans trois terminaux :
 
 ```powershell
-# API
 cd D:\PROJETS\YM-FTTH\backend
-# création du projet Laravel 13, puis :
-copy .env.example .env
-php artisan key:generate
-php artisan serve
-
-# Dashboard
-cd D:\PROJETS\YM-FTTH\web-dashboard
-# création du projet Vue.js, puis :
-npm install
-npm run dev
-
-# Mobile
-cd D:\PROJETS\YM-FTTH\mobile
-# création du projet Flutter, puis :
-flutter pub get
-flutter run
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Ces commandes de frameworks ne fonctionnent pas encore : les projets ne sont pas générés.
+```powershell
+cd D:\PROJETS\YM-FTTH\web-dashboard
+npm run dev
+```
+
+```powershell
+cd D:\PROJETS\YM-FTTH\mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
+
+Vérifications :
+
+- API : [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health)
+- Dashboard : [http://127.0.0.1:5173](http://127.0.0.1:5173)
+- Sur téléphone physique, remplacer `10.0.2.2` par l'adresse IP locale du PC.
+
+Tests :
+
+```powershell
+cd D:\PROJETS\YM-FTTH\backend
+php artisan test
+
+cd D:\PROJETS\YM-FTTH\web-dashboard
+npm run build
+
+cd D:\PROJETS\YM-FTTH\mobile
+flutter analyze
+flutter test
+```
+
+Les tests backend exigent PostgreSQL + PostGIS et la base `moov_connect_test`.
 
 ## Règles de démonstration
 
@@ -139,3 +175,4 @@ Ces commandes de frameworks ne fonctionnent pas encore : les projets ne sont pas
 - Une hypothèse n'est pas une panne confirmée.
 - Une donnée simulée est affichée comme simulée.
 - Signalement, alerte et incident restent distincts.
+- Seul `GET /api/v1/health` est public, parce qu'il ne contient aucune donnée sensible et qu'il est limité en débit. Le reste de l'API exige Sanctum.

@@ -1,9 +1,9 @@
 # Ambiguïtés, incohérences et risques — Moov Connect AI
 
-**Phase :** 0 — Cadrage  
+**Phase :** 1 — Socle technique  
 **Règle appliquée :** le document 15 demande d'identifier les ambiguïtés et de proposer les corrections avant toute modification importante.
 
-Les propositions ci-dessous ne sont pas encore des décisions validées par Martial, sauf celles déjà imposées par la mission Phase 0 (arborescence documentée, pas de squelettes de frameworks).
+Les décisions de socle validées par Martial le 30 décembre 2026 sont marquées **validée**. Les autres propositions restent ouvertes.
 
 ## 1. Ambiguïtés et incohérences du dossier
 
@@ -11,7 +11,8 @@ Les propositions ci-dessous ne sont pas encore des décisions validées par Mart
 
 Le document 11 prévoit `mobile/app_flutter`, `dashboard/operator_vue`, `ai-engine/analytics_python`, `documentation/`, `deployment/docker` et un `docker-compose.yml` à la racine. La mission Phase 0 demande `backend/`, `mobile/`, `web-dashboard/`, `analytics/`, `infra/` et `docs/`.
 
-**Proposition :** retenir l'arborescence plate de la Phase 0, ajouter `measurement/`, `data/` et `scripts/`. Justification dans [01-architecture.md](01-architecture.md).
+**Proposition :** retenir l'arborescence plate de la Phase 0, ajouter `measurement/`, `data/` et `scripts/`. Justification dans [01-architecture.md](01-architecture.md).  
+**Statut :** validée par Martial. Le trafic de mesure ne passe pas par Laravel.
 
 ### A2. Nom du dépôt et nom du produit
 
@@ -35,13 +36,15 @@ Agent support, analyste, superviseur et administrateur n'ont pas les mêmes droi
 
 La Phase 1 demande les premières API et que les composants communiquent. La Phase 2 porte l'authentification.
 
-**Proposition :** en Phase 1, limiter les API à `GET /api/v1/health` et à la connexion base. L'authentification complète reste en Phase 2.
+**Proposition :** en Phase 1, limiter les API à `GET /api/v1/health` et à la connexion base. L'authentification complète reste en Phase 2.  
+**Précision Phase 1 :** le prompt de lancement interdit les endpoints non protégés. Seul `health` reste public, minimal et limité en débit. `GET /api/v1/meta` est protégé par Sanctum.
 
 ### A6. Moteur de diagnostic dans Laravel ou dans Python
 
 Le document 3 donne à Laravel l'orchestration des diagnostics, et à Python l'analyse, la corrélation et la prédiction. Le document 5 décrit un moteur de règles, sans dire où il s'exécute.
 
-**Proposition :** règles de diagnostic Phase 4 dans Laravel, versionnées et testées. Python prend la corrélation, les statistiques et la prédiction à partir des Phases 6 et 8. FastAPI seulement quand un appel HTTP interne devient nécessaire.
+**Proposition :** règles de diagnostic Phase 4 dans Laravel, versionnées et testées. Python prend la corrélation, les statistiques et la prédiction à partir des Phases 6 et 8. FastAPI seulement quand un appel HTTP interne devient nécessaire.  
+**Statut :** validée par Martial comme recommandation par défaut.
 
 ### A7. Cas B du diagnostic et nombre de serveurs
 
@@ -65,7 +68,8 @@ La règle est claire, le mécanisme ne l'est pas.
 
 Le mobile doit recevoir des notifications. Aucun canal n'est choisi : in-app, e-mail, push FCM.
 
-**Proposition :** commencer par des notifications in-app en Phase 5. Le push Android pourra venir ensuite, s'il reste du temps avant la démo.
+**Proposition :** commencer par des notifications in-app en Phase 5. Le push Android pourra venir ensuite, s'il reste du temps avant la démo.  
+**Statut :** validée par Martial comme recommandation par défaut.
 
 ### A11. Assistant et IA avancée
 
@@ -110,13 +114,15 @@ En local Windows, l'émulateur, un téléphone physique et le dashboard n'utilis
 
 PostgreSQL + PostGIS s'installe plus simplement avec Docker Desktop. Sans Docker, l'installation native PostGIS sous Windows est plus fragile.
 
-**Réduction :** Docker recommandé. Décision à confirmer si Docker Desktop ne peut pas être installé.
+**Réduction :** Docker recommandé. Décision à confirmer si Docker Desktop ne peut pas être installé.  
+**Statut :** validée par Martial. PostgreSQL + PostGIS via Docker Desktop.
 
 ### R4. PHP 8.5 et Laravel
 
 Laravel 13, version courante fin 2026, demande PHP 8.3 minimum et supporte PHP 8.5. Laravel 12 n'a plus que des correctifs de sécurité jusqu'au 24 février 2027.
 
-**Réduction :** Phase 1 sur Laravel 13 et PHP 8.5, avec l'extension `pdo_pgsql`.
+**Réduction :** Phase 1 sur Laravel 13 et PHP 8.5, avec l'extension `pdo_pgsql`.  
+**Statut :** validée par Martial. Laravel 13.50 a bien été installé avec PHP 8.5.14.
 
 ### R5. Permissions Wi-Fi et localisation
 
@@ -166,15 +172,21 @@ La corrélation et Python introduisent de l'asynchrone. Une alerte peut apparaî
 
 **Réduction :** statut de traitement visible, scénario de démo répété, pas d'étape automatique simulée par une action cachée.
 
-## 3. Décisions demandées à Martial avant la Phase 1
+## 3. Décisions de Martial
 
-1. **Arborescence** : valider la structure plate `backend/`, `mobile/`, `web-dashboard/`, `analytics/`, `measurement/`, `infra/`, `docs/`.
-2. **Laravel 13** : valider ce choix avec PHP 8.5 local.
-3. **Docker Desktop** : confirmer qu'il peut être utilisé pour PostgreSQL + PostGIS, sinon prévoir une installation native.
-4. **Cible mobile de la Phase 1** : Android d'abord, appareil physique et/ou émulateur.
-5. **Authentification** : Sanctum, jetons Bearer pour le mobile.
-6. **Emplacement du moteur de règles** : Laravel en Phase 4, Python ensuite pour l'analyse.
-7. **Notifications** : in-app d'abord.
+Validées le 30 décembre 2026 :
+
+1. **Arborescence** : structure plate actuelle, avec `measurement/` séparé. **Validée.**
+2. **Laravel 13** : Laravel 13 avec PHP 8.5 dans `backend/`. **Validée.** Laravel 13 était disponible et compatible.
+3. **Docker Desktop** : PostgreSQL + PostGIS via Docker Desktop. **Validée.**
+4. **Cible mobile de la Phase 1** : Android d'abord. **Validée.**
+5. **Authentification** : Laravel Sanctum. **Validée** comme recommandation par défaut.
+6. **Emplacement du moteur de règles** : Laravel d'abord. **Validée** comme recommandation par défaut.
+7. **Notifications** : in-app d'abord. **Validée** comme recommandation par défaut.
+
+Encore ouvertes, non bloquantes pour la Phase 1 :
+
 8. **Hébergement de démonstration** : peut attendre, mais le serveur de mesure devra être joignable hors du PC le jour de la soutenance.
-
-Tant que ces points bloquants de socle (1 à 4) ne sont pas tranchés, la Phase 1 peut préparer les squelettes sur les propositions ci-dessus, à condition de les noter comme provisoires.
+9. **Choix SPA cookies ou jetons pour Vue.js** : Sanctum est validé, le mode exact du dashboard sera précisé en Phase 2.
+10. **Technologie du serveur de mesure** : à confirmer avant la Phase 3.
+11. **Compléments d'API** de [04-contrats-api.md](04-contrats-api.md) : à confirmer avant la Phase 2.

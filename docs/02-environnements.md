@@ -38,7 +38,15 @@ Prérequis prévus pour la Phase 1, à installer avant de générer les squelett
 | Docker Desktop | PostgreSQL + PostGIS | Recommandé ; une installation native reste possible |
 | VS Code | Édition | Extensions PHP, Flutter, Vue, Python, EditorConfig |
 
-Les versions exactes de Flutter, Node.js et Python seront figées dans le README au moment de la Phase 1, après vérification sur le poste Windows.
+Versions vérifiées pendant la Phase 1 sur l'environnement d'agent Linux, à confirmer sur le poste Windows de Martial :
+
+- PHP 8.5.14
+- Composer 2.11.4
+- Laravel Framework 13.50.0
+- Node.js 24.24.0, compatible avec le dashboard dont le moteur demande `^22.18.0 || >=24.12.0`
+- Flutter 3.50.4, Dart 3.14.4
+- Python 3.12.3
+- PostgreSQL 16 + PostGIS 3.7 via l'image `postgis/postgis:16-3.7`
 
 ## 3. Services locaux prévus
 

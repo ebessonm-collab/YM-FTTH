@@ -2,12 +2,22 @@
 
 ## Rôle
 
-Recevoir les scripts d'aide au développement local, par exemple la vérification des prérequis Windows ou le démarrage de la base.
-
-## État
-
-Phase 0 : dossier réservé. Les commandes actuelles sont dans le [README racine](../README.md) et dans [infra/README.md](../infra/README.md).
+Scripts d'aide au développement local, en PowerShell pour Windows et en bash pour les autres environnements.
 
 ## Phase 1
 
-Ajouter seulement les scripts qui évitent une erreur répétée sur le poste Windows, après avoir vérifié les commandes manuelles.
+| Script | Rôle |
+| --- | --- |
+| `check-prerequisites.ps1` / `.sh` | Vérifie PHP, Composer, Node, Flutter, Docker |
+| `start-infra.ps1` / `.sh` | Démarre PostgreSQL + PostGIS |
+| `setup-local.ps1` / `.sh` | Prépare base, Laravel, dashboard et Flutter |
+| `start-backend.ps1` / `.sh` | Lance l'API sur le port 8000 |
+| `start-dashboard.ps1` / `.sh` | Lance le dashboard sur le port 5173 |
+
+Sous Windows, depuis `D:\PROJETS\YM-FTTH` :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\start-backend.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\start-dashboard.ps1
+```
