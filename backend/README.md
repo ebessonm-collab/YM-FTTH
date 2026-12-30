@@ -8,12 +8,12 @@ Le trafic de mesure ne passe pas par ce backend. Laravel crée la session, puis 
 
 ## État
 
-Phase 1 : Laravel 13, PHP 8.5, PostgreSQL + PostGIS, Sanctum, endpoints de socle.
+Phase 2 : authentification Sanctum, rôles, permissions, profil et schéma métier initial.
 
-- `GET /api/v1/health` : seul endpoint API public, minimal, limité en débit.
-- `GET /api/v1/meta` : protégé par Sanctum.
-
-Les modules métier existent comme dossiers, sans logique de Phase 2+.
+- Flutter : jetons Bearer.
+- Dashboard : cookies de session, CSRF, CORS avec credentials.
+- `GET /api/v1/health` : public, minimal, limité en débit.
+- Routes métier : Sanctum, compte actif, e-mail vérifié selon la route.
 
 ## Lancement local
 
@@ -22,7 +22,7 @@ cd D:\PROJETS\YM-FTTH\backend
 copy .env.example .env
 composer install
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 

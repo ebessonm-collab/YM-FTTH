@@ -1,6 +1,5 @@
 # Module Identity
 
-Dossier réservé du monolithe modulaire Laravel.
+Inscription, connexion, sessions, mots de passe et vérification d'e-mail.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+Phase 2 : Sanctum. Flutter reçoit un jeton Bearer. Le dashboard utilise un cookie de session. Voir docs/04-contrats-api.md.

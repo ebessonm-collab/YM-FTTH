@@ -10,7 +10,7 @@ cd "$ROOT/backend"
 [[ -f .env ]] || cp .env.example .env
 composer install
 php artisan key:generate
-php artisan migrate --force
+php artisan migrate --seed --force
 
 cd "$ROOT/web-dashboard"
 [[ -f .env ]] || cp .env.example .env

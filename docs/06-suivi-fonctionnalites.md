@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase 1, 30 décembre 2026  
+**Dernière mise à jour :** Phase 2, 30 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -20,7 +20,7 @@ Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
 | Modèle conceptuel | terminée | [09-modele-conceptuel.md](09-modele-conceptuel.md) |
 | Plan et critères de chaque phase | terminée | [10-plan-et-criteres-acceptation.md](10-plan-et-criteres-acceptation.md) |
 | Conventions | terminée | [03-conventions.md](03-conventions.md) |
-| Premiers contrats API | cadrée | [04-contrats-api.md](04-contrats-api.md) |
+| Premiers contrats API | terminée | [04-contrats-api.md](04-contrats-api.md) |
 | Ambiguïtés et risques | terminée | [05-ambiguites-et-risques.md](05-ambiguites-et-risques.md) |
 | Compte rendu Phase 0 | terminée | [comptes-rendus/phase-0.md](comptes-rendus/phase-0.md) |
 
@@ -31,29 +31,34 @@ Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
 | Installer Laravel 13 | terminée | `backend/`, Laravel Framework 13.50.0, PHP 8.5.14 |
 | Installer Flutter | terminée | `mobile/`, Flutter 3.50.4, `flutter analyze` et `flutter test` verts |
 | Initialiser Vue.js | terminée | `web-dashboard/`, `npm run build` et test Vitest verts |
-| Configurer PostgreSQL et PostGIS avec l'API | terminée | Docker Compose healthy, `PostGIS_Version()` = 3.7, health API `database=ok`, `postgis=ok` |
+| Configurer PostgreSQL et PostGIS avec l'API | terminée | Docker Compose healthy, `PostGIS_Version()` = 3.7 |
 | Migrations initiales | terminée | tables techniques Laravel, Sanctum, extension PostGIS |
 | Environnements des composants | terminée | `.env.example` alignés |
-| Sanctum installé | terminée | `laravel/sanctum` v4.5.0, `meta` refuse un appel anonyme |
+| Sanctum installé | terminée | `laravel/sanctum` v4.5.0 |
 | `GET /api/v1/health` | terminée | tests Feature + appel HTTP réel |
-| `GET /api/v1/meta` protégé | terminée | 401 sans jeton, 200 avec jeton Sanctum de test |
-| Les composants communiquent | terminée | dashboard et mobile appellent health ; health joint la base |
+| `GET /api/v1/meta` protégé | terminée | 401 sans authentification |
+| Les composants communiquent | terminée | dashboard et mobile appellent health |
 | Compte rendu Phase 1 | terminée | [comptes-rendus/phase-1.md](comptes-rendus/phase-1.md) |
-
-Non testé sur cette machine d'agent : exécution réelle dans un émulateur Android ou sur un téléphone. L'écran Flutter a été testé par widget test avec un client HTTP simulé de test, distinct d'une mesure réseau.
 
 ## Phase 2 — Authentification et utilisateurs
 
-| Élément | État |
-| --- | --- |
-| Inscription | non commencée |
-| Connexion et déconnexion | non commencée |
-| Réinitialisation du mot de passe | non commencée |
-| Rôles et permissions | non commencée |
-| Protection des routes | non commencée |
-| Profil, appareils, consentement | non commencée |
-| Comptes de démonstration distincts | non commencée |
-| Schéma métier complet | non commencée |
+| Élément | État | Preuve |
+| --- | --- | --- |
+| Inscription | terminée | `AuthApiTest` : compte `standard`, rôle abonné, jeton mobile |
+| Connexion et déconnexion | terminée | jeton Flutter et cookie dashboard, logout révoque l'accès |
+| Réinitialisation du mot de passe | terminée | reset réel de jeton Laravel, sessions précédentes révoquées |
+| Vérification d'e-mail | terminée | profil refusé tant que l'adresse n'est pas vérifiée |
+| Rôles et permissions | terminée | 5 rôles, accès admin refusé aux autres rôles |
+| Protection des routes | terminée | 401 anonyme, 403 rôle insuffisant, garde Vue et Flutter |
+| Profil, appareils, consentement | terminée | endpoints profil testés, abonnement déclaratif |
+| Comptes de démonstration distincts | terminée | seed `account_kind=demo`, zones fictives |
+| Schéma métier initial | terminée | migrations Phase 2, y compris tables des phases suivantes sans API métier |
+| Isolation abonnés et zones | terminée | signalements, pièces jointes, incidents publiés par zone |
+| Dashboard cookies Sanctum | terminée | Vitest, build, parcours navigateur CSRF + cookies, pas de jeton en localStorage |
+| Flutter jetons Bearer | terminée | `flutter analyze` et tests avec client HTTP simulé |
+| Compte rendu Phase 2 | terminée | [comptes-rendus/phase-2.md](comptes-rendus/phase-2.md) |
+
+Non testé sur cette machine d'agent : exécution réelle dans un émulateur Android ou sur un téléphone. Le flux d'auth Flutter a été testé avec un client HTTP simulé.
 
 ## Phase 3 — Mesures réseau
 
@@ -83,6 +88,9 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Suivi et statuts | non commencée |
 | Historique | non commencée |
 | Notifications in-app | non commencée |
+| Lecture isolée des signalements | cadrée |
+
+Les routes de lecture isolée et les politiques existent déjà. La création et le cycle de vie restent en Phase 5.
 
 ## Phase 6 — Corrélation collective
 
@@ -103,6 +111,7 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Incidents | non commencée |
 | Analyses | non commencée |
 | Consultation des signalements par le support | non commencée |
+| Connexion opérateur | terminée | cookie Sanctum, Phase 2 |
 
 ## Phase 8 — IA avancée
 
@@ -119,7 +128,7 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Élément | État |
 | --- | --- |
 | Tests fonctionnels | non commencée |
-| Tests de sécurité | non commencée |
+| Tests de sécurité | en cours | auth, rôles, isolation et CSRF local vérifiés en Phase 2 |
 | Tests d'intégration | non commencée |
 | Scénario de démonstration de bout en bout | non commencée |
 | Documentation finale | non commencée |
@@ -127,9 +136,9 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 
 ## Fonctionnalités transverses
 
-| Élément | État |
-| --- | --- |
-| Jeux de données synthétiques identifiés | non commencée |
-| Journal d'audit | non commencée |
-| Limitation du nombre de requêtes | en cours | health limité ; le reste viendra avec l'auth et les tests |
+| Élément | État | Preuve |
+| --- | --- | --- |
+| Jeux de données synthétiques identifiés | en cours | comptes et zones de démo seedés, marqués simulés |
+| Journal d'audit | terminée | table `audit_logs`, `GET /admin/audit-logs` |
+| Limitation du nombre de requêtes | terminée | health et routes publiques d'authentification |
 | Sauvegardes de base | non commencée |

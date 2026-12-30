@@ -90,7 +90,7 @@ Format d'erreur unique, détaillé dans [04-contrats-api.md](04-contrats-api.md)
 
 Règles :
 
-- `400` requête mal formée, `401` non authentifié, `403` interdit, `404` absent ou non visible, `409` conflit, `422` validation, `429` trop de requêtes, `500` erreur interne.
+- `400` requête mal formée, `401` non authentifié, `403` interdit, `404` absent ou non visible, `409` conflit, `419` jeton CSRF invalide, `422` validation, `429` trop de requêtes, `500` erreur interne.
 - Le message utilisateur est compréhensible et ne révèle pas de détail interne.
 - Les détails techniques vont dans les journaux, avec `request_id`.
 - Une erreur de serveur de mesure produit un diagnostic `test_invalide_ou_serveur_indisponible`, pas une panne opérateur.

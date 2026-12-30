@@ -1,6 +1,5 @@
 # Module Audit
 
-Dossier réservé du monolithe modulaire Laravel.
+Journal des actions sensibles.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+Phase 2 : enregistrement des connexions, inscriptions, changements de profil et actions d'administration.

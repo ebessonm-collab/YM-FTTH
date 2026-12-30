@@ -9,7 +9,7 @@ Set-Location (Join-Path $Root "backend")
 if (-not (Test-Path ".env")) { Copy-Item ".env.example" ".env" }
 composer install
 php artisan key:generate
-php artisan migrate --force
+php artisan migrate --seed --force
 
 Set-Location (Join-Path $Root "web-dashboard")
 if (-not (Test-Path ".env")) { Copy-Item ".env.example" ".env" }

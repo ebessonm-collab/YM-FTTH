@@ -1,9 +1,9 @@
 # Ambiguïtés, incohérences et risques — Moov Connect AI
 
-**Phase :** 1 — Socle technique  
+**Phase :** 2 — Authentification et utilisateurs  
 **Règle appliquée :** le document 15 demande d'identifier les ambiguïtés et de proposer les corrections avant toute modification importante.
 
-Les décisions de socle validées par Martial le 30 décembre 2026 sont marquées **validée**. Les autres propositions restent ouvertes.
+Les décisions validées par Martial sont marquées **validée**. Les autres propositions restent ouvertes.
 
 ## 1. Ambiguïtés et incohérences du dossier
 
@@ -24,20 +24,22 @@ Le dépôt GitHub s'appelle `YM-FTTH`. Le produit s'appelle Moov Connect AI.
 
 Le document 8 ne couvre pas les notifications, le consentement, les pièces jointes, la qualification des signalements côté support, l'affectation d'alerte, le passage d'alerte à incident, les serveurs de mesure, les paramètres de diagnostic, ni le détail d'un incident.
 
-**Proposition :** le contrat [04-contrats-api.md](04-contrats-api.md) ajoute ces endpoints et les marque comme ajouts. À valider avant la Phase 2.
+**Proposition :** le contrat [04-contrats-api.md](04-contrats-api.md) ajoute ces endpoints et les marque comme ajouts.  
+**Statut :** structure validée par Martial le 30 décembre 2026, avec cinq précisions intégrées : distinction création manuelle / transformation d'alerte, isolation des signalements, accès aux incidents publiés par zone, limitation des routes publiques d'authentification, vérification d'e-mail et révocation des sessions.
 
 ### A4. Deux interfaces, cinq rôles, un seul préfixe opérateur
 
 Agent support, analyste, superviseur et administrateur n'ont pas les mêmes droits. Le document 8 range presque tout sous `/operator` et `/admin`.
 
-**Proposition :** garder ces préfixes, porter la différence dans les permissions. L'agent support n'accède pas aux actions de confirmation d'alerte. L'analyste ne gère pas les utilisateurs.
+**Proposition :** garder ces préfixes, porter la différence dans les permissions. L'agent support n'accède pas aux actions de confirmation d'alerte. L'analyste ne gère pas les utilisateurs.  
+**Statut :** appliquée en Phase 2.
 
 ### A5. Phase 1 « premières API » et Phase 2 authentification
 
 La Phase 1 demande les premières API et que les composants communiquent. La Phase 2 porte l'authentification.
 
 **Proposition :** en Phase 1, limiter les API à `GET /api/v1/health` et à la connexion base. L'authentification complète reste en Phase 2.  
-**Précision Phase 1 :** le prompt de lancement interdit les endpoints non protégés. Seul `health` reste public, minimal et limité en débit. `GET /api/v1/meta` est protégé par Sanctum.
+**Statut :** Phase 2 réalisée. `health` reste public. Les routes d'inscription, connexion et reset sont publiques mais limitées en débit.
 
 ### A6. Moteur de diagnostic dans Laravel ou dans Python
 
@@ -56,13 +58,15 @@ Le cas B parle d'un débit faible « sur plusieurs serveurs ». Le flux de base 
 
 L'abonné doit « renseigner les informations de son abonnement ». Aucun accès au système commercial de Moov Africa n'est fourni.
 
-**Proposition :** champs déclaratifs, clairement non vérifiés auprès de l'opérateur. Aucun numéro de contrat réel n'est inventé.
+**Proposition :** champs déclaratifs, clairement non vérifiés auprès de l'opérateur. Aucun numéro de contrat réel n'est inventé.  
+**Statut :** appliquée en Phase 2.
 
 ### A9. Comptes de démonstration distincts des comptes réels
 
 La règle est claire, le mécanisme ne l'est pas.
 
-**Proposition :** `account_kind` = `demo` ou `standard`. Les comptes `demo` sont seedés. L'inscription publique crée des comptes `standard`. En soutenance, seuls des comptes de démonstration sont utilisés.
+**Proposition :** `account_kind` = `demo` ou `standard`. Les comptes `demo` sont seedés. L'inscription publique crée des comptes `standard`. En soutenance, seuls des comptes de démonstration sont utilisés.  
+**Statut :** appliquée en Phase 2.
 
 ### A10. Notifications
 
@@ -94,6 +98,12 @@ Les critères d'acceptation demandent un test réel vers un serveur de mesure. L
 Le document 11 place `docker-compose.yml` à la racine. La mission Phase 0 le place dans `infra/`.
 
 **Proposition :** `infra/docker-compose.yml`, commande documentée depuis `infra/`.
+
+### A15. Vérification d'e-mail avant usage métier
+
+Le dossier demande une authentification sécurisée, sans politique explicite de vérification.
+
+**Proposition retenue en Phase 2 :** connexion possible avant vérification, routes métier bloquées tant que l'adresse n'est pas vérifiée. Les comptes de démonstration sont pré-vérifiés.
 
 ## 2. Risques techniques
 
@@ -152,7 +162,7 @@ Une carte trop précise peut exposer un domicile.
 
 Le dépôt GitHub est public.
 
-**Réduction :** `.env` ignoré, mots de passe d'exemple uniquement, pas de clé réelle dans Git.
+**Réduction :** `.env` ignoré, mots de passe d'exemple uniquement, pas de clé réelle dans Git. Le mot de passe de démonstration local n'est documenté que pour la machine de développement.
 
 ### R10. Périmètre trop large pour une première version
 
@@ -172,21 +182,30 @@ La corrélation et Python introduisent de l'asynchrone. Une alerte peut apparaî
 
 **Réduction :** statut de traitement visible, scénario de démo répété, pas d'étape automatique simulée par une action cachée.
 
+### R13. Cookies SPA et CSRF en local HTTP
+
+Le dashboard local tourne en HTTP. Les cookies `Secure` ne peuvent pas être exigés sur `http://127.0.0.1`.
+
+**Réduction :** `HttpOnly` et `SameSite=Lax` dès le local ; `Secure` et HTTPS obligatoires hors machine locale.
+
 ## 3. Décisions de Martial
 
 Validées le 30 décembre 2026 :
 
 1. **Arborescence** : structure plate actuelle, avec `measurement/` séparé. **Validée.**
-2. **Laravel 13** : Laravel 13 avec PHP 8.5 dans `backend/`. **Validée.** Laravel 13 était disponible et compatible.
+2. **Laravel 13** : Laravel 13 avec PHP 8.5 dans `backend/`. **Validée.**
 3. **Docker Desktop** : PostgreSQL + PostGIS via Docker Desktop. **Validée.**
 4. **Cible mobile de la Phase 1** : Android d'abord. **Validée.**
-5. **Authentification** : Laravel Sanctum. **Validée** comme recommandation par défaut.
+5. **Authentification** : Laravel Sanctum. **Validée.**
 6. **Emplacement du moteur de règles** : Laravel d'abord. **Validée** comme recommandation par défaut.
 7. **Notifications** : in-app d'abord. **Validée** comme recommandation par défaut.
+8. **Mode dashboard** : cookies SPA Sanctum. **Validée** avant la Phase 2.
+9. **Mode mobile** : jetons Bearer Sanctum. **Validée** avant la Phase 2.
+10. **Compléments d'API** de [04-contrats-api.md](04-contrats-api.md) : **validés**, avec les cinq précisions de Martial.
 
-Encore ouvertes, non bloquantes pour la Phase 1 :
+Encore ouvertes, à trancher avant la Phase 3 ou plus tard :
 
-8. **Hébergement de démonstration** : peut attendre, mais le serveur de mesure devra être joignable hors du PC le jour de la soutenance.
-9. **Choix SPA cookies ou jetons pour Vue.js** : Sanctum est validé, le mode exact du dashboard sera précisé en Phase 2.
-10. **Technologie du serveur de mesure** : à confirmer avant la Phase 3.
-11. **Compléments d'API** de [04-contrats-api.md](04-contrats-api.md) : à confirmer avant la Phase 2.
+11. **Technologie du serveur de mesure** : à confirmer avant la Phase 3.
+12. **Hébergement de démonstration** : peut attendre, mais le serveur de mesure devra être joignable hors du PC le jour de la soutenance.
+13. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
+14. **Durées de conservation** des sessions, journaux et futures pièces jointes.

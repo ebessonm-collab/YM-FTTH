@@ -105,7 +105,10 @@ Quand `DEMO_MODE=true`, les réponses et les écrans doivent pouvoir signaler qu
 | Variable | Rôle |
 | --- | --- |
 | `APP_KEY` | Clé générée par `php artisan key:generate` en Phase 1 |
-| `SANCTUM_STATEFUL_DOMAINS` | Domaines du dashboard en cookies, si ce mode est retenu |
+| `SANCTUM_STATEFUL_DOMAINS` | Domaines du dashboard en cookies Sanctum |
+| `DEMO_ACCOUNT_PASSWORD` | Mot de passe local des comptes seedés, jamais un secret de production |
+| `SESSION_HTTP_ONLY` | `true`, cookie de session inaccessible au JavaScript |
+| `SESSION_SECURE_COOKIE` | `false` en local HTTP, `true` en production HTTPS |
 | `MEASUREMENT_TOKEN_TTL_MINUTES` | Durée du jeton de session de mesure |
 | `DIAGNOSIS_RULESET_VERSION` | Version du moteur de règles |
 | `CORRELATION_MIN_DISTINCT_SUBSCRIBERS` | Valeur initiale de démo : `3` |

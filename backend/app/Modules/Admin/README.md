@@ -1,6 +1,5 @@
 # Module Admin
 
-Dossier réservé du monolithe modulaire Laravel.
+Utilisateurs, zones, paramètres, serveurs, audit.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+Phase 2 : gestion des utilisateurs, rôles, zones et journal d'audit.

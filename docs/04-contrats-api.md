@@ -1,18 +1,29 @@
-# Contrats API initiaux — Moov Connect AI
+# Contrats API — Moov Connect AI
 
-**Phase :** 1 — Socle technique  
+**Phase :** 2 — Authentification et utilisateurs  
 **Préfixe :** `/api/v1`  
-**Statut :** `GET /api/v1/health` et `GET /api/v1/meta` sont implémentés. Les autres routes restent un contrat.
+**Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2 et d'isolation sont implémentées. Les routes de mesure, diagnostic, signalement complet et dashboard métier restent un contrat.
 
-Ce document ajuste la liste du document 8 du [dossier de lancement](00-dossier-de-lancement.md) pour la rendre cohérente avec le modèle de données, les rôles et le flux de mesure. Les ajouts sont marqués. Les endpoints non listés ici pourront être ajoutés plus tard, après mise à jour de ce fichier.
+Ce document ajuste la liste du document 8 du [dossier de lancement](00-dossier-de-lancement.md). Les ajouts sont marqués. Martial a validé la structure générale le 30 décembre 2026, avec les cinq précisions ci-dessous.
 
 ## 1. Règles communes
 
 ### 1.1. Authentification
 
-- Décision validée : Laravel Sanctum. Jetons Bearer pour Flutter. Cookies SPA ou jetons pour Vue.js, à brancher en Phase 2.
-- En-tête : `Authorization: Bearer <token>`
+Décision validée par Martial :
+
+- Flutter : jetons Bearer Sanctum.
+- Vue.js : cookies de session Sanctum, sans stockage dans `localStorage`.
+- Laravel : gestion centralisée des authentifications et permissions.
+- Serveur de mesure : jetons temporaires spécifiques aux sessions de mesure, Phase 3.
+
+Modes :
+
+- Mobile : `POST /auth/login` avec `client=mobile` et `device_name`. La réponse contient `token`. Les appels suivants envoient `Authorization: Bearer <token>`.
+- Dashboard : `GET /sanctum/csrf-cookie`, puis `POST /auth/login` avec `client=dashboard`, cookies et en-tête `X-XSRF-TOKEN`. La réponse ne contient pas de jeton.
 - En-tête de corrélation : `X-Request-Id` renvoyé dans chaque réponse.
+
+Domaines stateful locaux : `localhost`, `127.0.0.1`, `localhost:5173`, `127.0.0.1:5173`. CORS autorise ces origines avec `credentials`. En production : HTTPS, cookies `HttpOnly` et `Secure`.
 
 ### 1.2. Succès
 
@@ -43,7 +54,7 @@ Les listes ajoutent une pagination :
 
 ### 1.3. Erreur
 
-Voir [03-conventions.md](03-conventions.md). Codes stables prévus : `unauthenticated`, `forbidden`, `not_found`, `validation_failed`, `conflict`, `rate_limited`, `measurement_session_expired`, `measurement_server_unavailable`, `internal_error`.
+Voir [03-conventions.md](03-conventions.md). Codes stables : `unauthenticated`, `forbidden`, `not_found`, `validation_failed`, `conflict`, `csrf_mismatch`, `email_unverified`, `rate_limited`, `measurement_session_expired`, `measurement_server_unavailable`, `internal_error`.
 
 ### 1.4. Simulation
 
@@ -62,7 +73,7 @@ Un test réellement exécuté entre le téléphone et le serveur de mesure du pr
 
 | Préfixe | Rôles |
 | --- | --- |
-| `/auth/*` public sauf `/auth/me` et `/auth/logout` | Public ou authentifié |
+| `/auth/*` public sauf `/auth/me`, `/auth/logout`, sessions et vérification | Public ou authentifié |
 | `/profile`, `/tests`, `/reports`, `/assistant` | Abonné, sur ses propres ressources |
 | `/operator/*` | Agent support, analyste, superviseur, administrateur, selon l'action |
 | `/admin/*` | Administrateur |
@@ -71,14 +82,19 @@ Un abonné ne lit que ses tests, ses signalements et les incidents collectifs pu
 
 ## 2. Authentification
 
-| Méthode | Chemin | Phase | Notes |
-| --- | --- | --- | --- |
-| POST | `/auth/register` | 2 | Crée un compte `standard`. Les comptes `demo` sont créés par seed, pas par cet endpoint public. |
-| POST | `/auth/login` | 2 | |
-| POST | `/auth/logout` | 2 | Révoque le jeton courant |
-| GET | `/auth/me` | 2 | |
-| POST | `/auth/forgot-password` | 2 | En local, le message peut être journalisé |
-| POST | `/auth/reset-password` | 2 | |
+| Méthode | Chemin | Phase | Auth | Notes |
+| --- | --- | --- | --- | --- |
+| POST | `/auth/register` | 2 | Public, limité | Crée un compte `standard` abonné. Les comptes `demo` sont seedés. |
+| POST | `/auth/login` | 2 | Public, limité | `client=mobile` ou `client=dashboard` |
+| POST | `/auth/logout` | 2 | Oui | Révoque le jeton ou la session cookie courante |
+| POST | `/auth/logout-all` | 2 | Oui | Révoque tous les jetons et sessions |
+| GET | `/auth/me` | 2 | Oui | |
+| POST | `/auth/forgot-password` | 2 | Public, limité | En local, le message est journalisé |
+| POST | `/auth/reset-password` | 2 | Public, limité | Révoque les sessions existantes |
+| POST | `/auth/email/verification-notification` | 2 | Oui, limité | Renvoi du message de vérification |
+| GET | `/auth/email/verify/{id}/{hash}` | 2 | Lien signé | |
+| GET | `/auth/sessions` | 2 | Oui | Sessions cookie et jetons du compte |
+| DELETE | `/auth/sessions/{id}` | 2 | Oui | Révocation d'une session ou d'un jeton |
 
 `POST /auth/register` — corps minimal :
 
@@ -88,21 +104,46 @@ Un abonné ne lit que ses tests, ses signalements et les incidents collectifs pu
   "email": "awa.demo@example.test",
   "password": "********",
   "password_confirmation": "********",
-  "consent_terms": true
+  "consent_terms": true,
+  "client": "mobile",
+  "device_name": "flutter-android"
 }
 ```
+
+### 2.1. Limitation de débit et routes publiques
+
+Les routes publiques d'authentification sont limitées :
+
+- connexion : 5 tentatives par minute et par couple e-mail + adresse, configurable ;
+- inscription : 5 par minute et par adresse ;
+- mot de passe oublié, réinitialisation et vérification : 3 par minute et par adresse.
+
+Un dépassement renvoie `429` et `rate_limited`. Les messages d'échec de connexion ne précisent pas si l'e-mail existe.
+
+### 2.2. Vérification d'e-mail et révocation des sessions
+
+Politique retenue en Phase 2 :
+
+- l'inscription crée un compte non vérifié et prépare un message de vérification ;
+- `GET /auth/me`, la déconnexion et le renvoi de vérification restent possibles avant vérification ;
+- les routes métier, le profil et l'administration exigent une adresse vérifiée ;
+- les comptes de démonstration seedés sont déjà vérifiés ;
+- une réinitialisation de mot de passe, une désactivation de compte ou `logout-all` révoquent jetons et sessions cookie ;
+- en production, les messages partent par le canal mail configuré. En local, `MAIL_MAILER=log`.
 
 ## 3. Profil
 
 | Méthode | Chemin | Phase | Notes |
 | --- | --- | --- | --- |
-| GET | `/profile` | 2 | |
-| PUT | `/profile` | 2 | Zone choisie, consentements, informations d'abonnement déclaratives |
+| GET | `/profile` | 2 | Profil du compte authentifié uniquement |
+| PUT | `/profile` | 2 | Zone choisie, informations d'abonnement déclaratives |
 | GET | `/profile/devices` | 2 | |
 | POST | `/profile/devices` | 2 | Ajout proposé, absent du document 8 |
+| GET | `/profile/consents` | 2 | Ajout Phase 2 |
 | PUT | `/profile/consents` | 2 | Ajout proposé pour le module consentement |
+| GET | `/zones` | 2 | Liste des zones autorisées, sans géométrie précise |
 
-Les informations d'abonnement saisies par l'abonné sont déclaratives. Elles ne sont pas une vérification auprès de Moov Africa.
+Les informations d'abonnement saisies par l'abonné sont déclaratives. Elles ne sont pas une vérification auprès de Moov Africa. `subscription_info_verified` reste `false`.
 
 ## 4. Sessions de mesure et résultats
 
@@ -206,15 +247,23 @@ Plusieurs hypothèses peuvent coexister.
 | Méthode | Chemin | Phase | Notes |
 | --- | --- | --- | --- |
 | POST | `/reports` | 5 | |
-| GET | `/reports` | 5 | Abonné : les siens. Support : selon permission |
-| GET | `/reports/{id}` | 5 | |
+| GET | `/reports` | 2-5 | Phase 2 : lecture isolée. Abonné : les siens. Support : selon permission |
+| GET | `/reports/{id}` | 2-5 | 404 si le signalement n'appartient pas à l'abonné |
 | POST | `/reports/{id}/comments` | 5 | Commentaire visible selon le rôle |
 | POST | `/reports/{id}/attachments` | 5 | Ajout proposé |
+| GET | `/reports/{id}/attachments/{attachment}` | 2-5 | Phase 2 : contrôle d'accès uniquement |
 | PATCH | `/operator/reports/{id}` | 5 | Ajout proposé : qualification et statut |
 
 Statuts : `nouveau`, `en_attente_de_qualification`, `en_cours_analyse`, `en_investigation`, `resolu`, `rejete`, `cloture`.
 
-Un commentaire interne n'est jamais renvoyé à l'abonné.
+### 6.1. Isolation entre abonnés
+
+Précision validée par Martial :
+
+- un abonné ne lit que ses propres signalements ;
+- un commentaire interne n'est jamais renvoyé à l'abonné ;
+- une pièce jointe n'est accessible qu'au titulaire du signalement ou à un rôle support autorisé ;
+- un accès à la ressource d'un autre abonné renvoie `404`, pour ne pas révéler son existence.
 
 ## 7. Assistant
 
@@ -237,9 +286,9 @@ En mode démonstration, l'assistant peut s'appuyer sur des règles et des mesure
 | POST | `/operator/alerts/{id}/reject` | 6-7 | |
 | POST | `/operator/alerts/{id}/assign` | 7 | Ajout proposé |
 | POST | `/operator/alerts/{id}/comments` | 7 | Ajout proposé |
-| POST | `/operator/alerts/{id}/to-incident` | 7 | Ajout proposé, distinct de la confirmation |
+| POST | `/operator/alerts/{id}/to-incident` | 7 | Transformation d'une alerte confirmée en incident |
 | GET | `/operator/incidents` | 7 | |
-| POST | `/operator/incidents` | 7 | Création depuis une alerte |
+| POST | `/operator/incidents` | 7 | Création manuelle, distincte de la transformation d'alerte |
 | GET | `/operator/incidents/{id}` | 7 | Ajout proposé |
 | PUT | `/operator/incidents/{id}` | 7 | |
 | POST | `/operator/incidents/{id}/events` | 7 | Ajout proposé, historique |
@@ -250,6 +299,30 @@ En mode démonstration, l'assistant peut s'appuyer sur des règles et des mesure
 
 Les prédictions ne sont pas mélangées aux alertes et incidents confirmés.
 
+### 8.1. Création manuelle d'incident et transformation d'alerte
+
+Précision validée par Martial. Les deux actions restent distinctes.
+
+**Création manuelle** — `POST /operator/incidents`
+
+- réservée au superviseur et à l'administrateur ;
+- `origin=manual` ;
+- ne part pas d'une alerte ;
+- sert à ouvrir un incident déjà connu de l'équipe.
+
+**Transformation d'alerte** — `POST /operator/alerts/{id}/to-incident`
+
+- réservée à l'analyste, après confirmation de l'alerte ;
+- `origin=alert` ;
+- `source_alert_id` obligatoire ;
+- une alerte non confirmée ne peut pas devenir un incident.
+
+**Prévention des doublons**
+
+- une alerte ne peut alimenter qu'un seul incident (`source_alert_id` unique, `incident_alerts.alert_id` unique) ;
+- une seconde transformation de la même alerte renvoie `409 conflict` et l'identifiant de l'incident existant ;
+- un incident manuel ne peut pas réutiliser une alerte déjà liée.
+
 ## 9. Administration
 
 | Méthode | Chemin | Phase |
@@ -257,8 +330,8 @@ Les prédictions ne sont pas mélangées aux alertes et incidents confirmés.
 | GET | `/admin/users` | 2 |
 | POST | `/admin/users` | 2 |
 | PUT | `/admin/users/{id}` | 2 |
-| GET | `/admin/zones` | 2-6 |
-| POST | `/admin/zones` | 2-6 |
+| GET | `/admin/zones` | 2 |
+| POST | `/admin/zones` | 2 |
 | GET | `/admin/audit-logs` | 2 |
 | GET | `/admin/test-servers` | 3 |
 | POST | `/admin/test-servers` | 3 |
@@ -267,15 +340,24 @@ Les prédictions ne sont pas mélangées aux alertes et incidents confirmés.
 
 Les endpoints serveurs, paramètres et rôles sont des ajouts proposés, nécessaires au rôle administrateur du document 2.
 
-## 10. Notifications abonné
-
-Ajout proposé, absent du document 8, requis par le module 7 mobile :
+## 10. Notifications abonné et incidents publiés
 
 | Méthode | Chemin | Phase |
 | --- | --- | --- |
 | GET | `/notifications` | 5 |
 | POST | `/notifications/{id}/read` | 5 |
-| GET | `/zones/{id}/published-incidents` | 7 |
+| GET | `/zones/{id}/published-incidents` | 2-7 |
+
+### 10.1. Accès aux incidents publiés par zone
+
+Précision validée par Martial :
+
+- un abonné ne lit que les incidents publiés de **sa** zone choisie ;
+- une autre zone renvoie `404` ;
+- un incident non publié n'apparaît jamais dans cette liste ;
+- les rôles opérateur autorisés peuvent consulter une zone demandée, sans exposer d'identité d'abonné.
+
+En Phase 2, la route existe et le contrôle de zone est testé. Aucun incident de démonstration n'est présenté comme un événement réel.
 
 ## 11. Serveur de mesure
 
@@ -288,7 +370,7 @@ Ce serveur n'est pas préfixé par `/api/v1` Laravel. Contrat initial, à figer 
 | POST | `/measure/upload` | Flux montant, jeton de session |
 | GET | `/measure/ping` | Échantillons RTT |
 
-Le serveur refuse un jeton absent, expiré ou déjà consommé au-delà de la politique définie. Il ne stocke pas le diagnostic.
+Le serveur refuse un jeton absent, expiré ou déjà consommé au-delà de la politique définie. Il ne stocke pas le diagnostic. Ces jetons sont distincts des jetons Flutter et des cookies du dashboard.
 
 ## 12. Moteur Python
 
@@ -315,40 +397,39 @@ En `DEMO_MODE=true` :
 
 Le test lancé par l'abonné de démonstration depuis son téléphone vers le serveur de mesure du prototype reste un test réel du prototype. Il n'est pas une mesure officielle de l'opérateur.
 
-## 14. Santé du socle, Phase 1
+Comptes seedés, fictifs, usage local uniquement :
 
-Le prompt de lancement exige qu'aucun endpoint ne soit non protégé. La seule exception documentée est la santé publique, parce que le dashboard, le mobile, un script de supervision ou Docker doivent pouvoir savoir si l'API répond avant toute authentification. Cette exception est volontairement étroite.
+| Rôle | E-mail |
+| --- | --- |
+| Abonné, zone nord fictive | `abonne.demo@example.test` |
+| Abonné, zone sud fictive | `abonne.sud.demo@example.test` |
+| Agent support | `support.demo@example.test` |
+| Analyste | `analyste.demo@example.test` |
+| Superviseur | `superviseur.demo@example.test` |
+| Administrateur | `admin.demo@example.test` |
+
+Le mot de passe local est lu dans `DEMO_ACCOUNT_PASSWORD`. Il n'est pas un secret de production.
+
+## 14. Santé du socle
+
+Le prompt de lancement exige qu'aucun endpoint ne soit non protégé. Les exceptions documentées sont volontaires et étroites.
 
 | Méthode | Chemin | Auth | Protection |
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | Non | Endpoint minimal, aucune donnée sensible, limitation de débit |
-| GET | `/api/v1/meta` | Sanctum | Refus `401` sans jeton |
+| POST | `/api/v1/auth/register` | Non | Inscription, validation, limitation de débit |
+| POST | `/api/v1/auth/login` | Non | Connexion, limitation de débit |
+| POST | `/api/v1/auth/forgot-password` | Non | Message générique, limitation de débit |
+| POST | `/api/v1/auth/reset-password` | Non | Jeton de reset, limitation de débit |
+| GET | `/sanctum/csrf-cookie` | Non | Cookie CSRF du dashboard |
+| GET | `/api/v1/meta` | Sanctum | Refus `401` sans authentification |
 
 Pourquoi `health` reste public :
 
 - il ne renvoie ni secret, ni configuration interne, ni donnée personnelle ;
 - il sert uniquement à prouver que les composants communiquent ;
-- il est limité à `HEALTH_RATE_LIMIT_PER_MINUTE` requêtes par minute et par adresse, 30 par défaut ;
-- tout autre endpoint, y compris `meta`, exige Sanctum.
-
-Réponse réelle observée en Phase 1 :
-
-```json
-{
-  "data": {
-    "status": "ok",
-    "service": "moov-connect-ai-api",
-    "version": "0.1.0",
-    "database": "ok",
-    "postgis": "ok"
-  },
-  "meta": {
-    "request_id": "9f3c2a1e-6b70-4d2a-9c11-0b7e4d8a21f0",
-    "demo_mode": true
-  }
-}
-```
+- il est limité à `HEALTH_RATE_LIMIT_PER_MINUTE` requêtes par minute et par adresse, 30 par défaut.
 
 Si la base ou PostGIS ne répond pas, le statut HTTP est `503` et `data.status` vaut `degraded`.
 
-`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.
+`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 2, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.

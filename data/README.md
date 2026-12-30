@@ -8,8 +8,4 @@ Chaque jeu devra être identifié comme simulé. Aucune donnée réelle de Moov 
 
 ## État
 
-Phase 0 : dossier réservé, encore vide de jeux.
-
-## Phase 1
-
-Aucun jeu n'est requis pour faire communiquer les composants. Les premiers seeds utiles arriveront avec l'authentification et les zones, en veillant à séparer les comptes de démonstration.
+Phase 2 : les comptes et zones de démonstration sont seedés depuis Laravel. Ils sont fictifs, `account_kind=demo` ou `is_simulated=true`. Les jeux de mesures simulées arriveront plus tard.

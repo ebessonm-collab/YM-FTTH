@@ -1,7 +1,7 @@
 # Architecture cible — Moov Connect AI
 
-**Phase :** 1 — Socle technique  
-**Statut :** architecture cible, socle Laravel / Vue.js / Flutter initialisé  
+**Phase :** 2 — Authentification et utilisateurs  
+**Statut :** architecture cible, authentification Flutter par jeton et dashboard par cookies Sanctum  
 **Référence :** [dossier de lancement](00-dossier-de-lancement.md), documents 3, 4, 8, 9 et 11
 
 Ce document décrit l'architecture visée. En Phase 1, les squelettes Laravel, Flutter et Vue.js existent et communiquent via `GET /api/v1/health`. Le serveur de mesure sera créé en Phase 3. Le moteur Python sera créé lorsque l'analyse le nécessitera.
@@ -235,20 +235,19 @@ Justifications :
 - `measurement/` est ajouté parce que le document 3 en fait un composant obligatoire, distinct de Laravel.
 - Les migrations restent dans Laravel, conformément à l'écosystème du framework.
 
-## 10. État après la Phase 1
+## 10. État après la Phase 2
 
 Construit :
 
-- Laravel 13 dans `backend/`, Sanctum, modules vides, health public minimal, meta protégé ;
-- Vue.js 3 dans `web-dashboard/`, page de socle ;
-- Flutter dans `mobile/`, écran de socle Android ;
-- PostgreSQL + PostGIS via `infra/docker-compose.yml`.
+- Laravel 13, Sanctum, rôles, permissions, profil, consentements, schéma métier initial ;
+- Flutter : connexion par jeton Bearer ;
+- Vue.js : connexion par cookies de session Sanctum ;
+- PostgreSQL + PostGIS, zones fictives de démonstration.
 
 Pas encore construit :
 
-- authentification complète ;
 - serveur de mesure ;
-- diagnostic, signalements, corrélation, dashboard métier ;
+- diagnostic, signalements complets, corrélation, dashboard métier ;
 - moteur Python.
 
 Voir [06-suivi-fonctionnalites.md](06-suivi-fonctionnalites.md) et [10-plan-et-criteres-acceptation.md](10-plan-et-criteres-acceptation.md).

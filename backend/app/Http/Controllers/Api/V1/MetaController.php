@@ -13,8 +13,12 @@ class MetaController extends Controller
         return ApiResponse::success([
             'api_version' => (string) config('moov.api_version'),
             'app_version' => (string) config('moov.app_version'),
-            'phase' => 1,
+            'phase' => 2,
             'auth' => 'sanctum',
+            'auth_modes' => [
+                'mobile' => 'bearer_token',
+                'dashboard' => 'spa_cookie',
+            ],
             'demo_mode' => (bool) config('moov.demo_mode'),
             'simulation_notice' => 'Prototype de démonstration. Aucune intégration aux systèmes de Moov Africa.',
         ]);
