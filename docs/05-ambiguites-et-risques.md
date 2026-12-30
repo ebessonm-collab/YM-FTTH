@@ -1,6 +1,6 @@
 # Ambiguïtés, incohérences et risques — Moov Connect AI
 
-**Phase :** préparation Phase 4 — décisions post-Phase 3  
+**Phase :** 4 — moteur de diagnostic implémenté  
 **Règle appliquée :** le document 15 demande d'identifier les ambiguïtés et de proposer les corrections avant toute modification importante.
 
 Les décisions validées par Martial sont marquées **validée**. Les autres propositions restent ouvertes.
@@ -217,4 +217,11 @@ Encore ouvertes, à trancher avant le code du moteur Phase 4 ou plus tard :
 19. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
 20. **Durées de conservation** des sessions, journaux et futures pièces jointes.
 21. **Protocole de perte de paquets** : rester sur « non disponible » jusqu'à une méthode UDP ou ICMP fiable.
-22. **Conception du moteur de diagnostic** : voir [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md). Martial a validé la conception générale, les quatre familles, les états serveur, les seuils Wi-Fi, la comparaison des débits et le contrat JSON. Décision explicite : un RSSI correct n'ajoute aucun bonus à `degradation_probable_connexion`, car un bon signal Wi-Fi écarte la piste Wi-Fi sans prouver un problème sur le chemin Internet. S4 et S12 restent à `0.35`. `M_wifi_absent` est retiré, car R4 n'émet pas cette hypothèse si le Wi-Fi est inconnu. Les frontières `0.34` / `0.35` / `0.36` sont des scénarios de conception, à implémenter en tests unitaires avec le moteur.
+22. **Conception du moteur de diagnostic** : voir [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md). Martial a validé la conception générale, les quatre familles, les états serveur, les seuils Wi-Fi, la comparaison des débits et le contrat JSON. Décision explicite : un RSSI correct n'ajoute aucun bonus à `degradation_probable_connexion`. S4 et S12 restent à `0.35`. `M_wifi_absent` est retiré. Les frontières `0.34` / `0.35` / `0.36` sont implémentées en tests unitaires. **Conception validée, moteur codé en Phase 4.**
+
+Encore ouvertes après l'implémentation Phase 4, à faire valider par Martial avant la Phase 5 :
+
+23. **Historique contradictoire (R7)** : `docs/11` dit qu'un historique contradictoire retire `0.08`, sans définir le critère. Implémentation retenue : malus seulement si les 3 derniers diagnostics portent une autre famille de cause (`wifi`, `connexion` ou `latence`). Un historique absent n'applique ni bonus ni malus.
+24. **Serveur `degraded` et hypothèses réseau** : R2 et R4 exigent un serveur `ok`, mais S14 calcule une confiance réseau limitée. Implémentation : sur serveur `degraded`, les hypothèses réseau sont encore calculées avec les mêmes indicateurs, sans bonus `G_qualite`, puis reçoivent `-0.20`. Elles ne deviennent pas la conclusion.
+25. **État serveur au moment du diagnostic** : Laravel n'interroge pas `GET /health` du serveur Go après coup. L'état vient de `server_response_quality` et d'un transfert descendant ou montant nul.
+26. **Retour `POST /tests/{id}/feedback`** : toujours non implémenté.

@@ -154,6 +154,10 @@ history_json="$(curl -sS "$API_BASE_URL/tests" \
   -H "Authorization: Bearer $user_token" \
   -H 'Accept: application/json')"
 
+diagnosis_json="$(curl -sS "$API_BASE_URL/tests/$session_id/diagnosis" \
+  -H "Authorization: Bearer $user_token" \
+  -H 'Accept: application/json')"
+
 echo "SESSION=$session_id"
 echo "SERVER=$server_url"
 echo "MEASUREMENT=$(cat /tmp/moov-measure-result.json)"
@@ -161,3 +165,6 @@ echo "STORE=$store_json"
 echo "HISTORY_TOTAL=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["meta"]["total"] ?? "";' <<<"$history_json")"
 echo "PACKET_LOSS_LABEL=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["data"]["measurement"]["packet_loss_label"] ?? "";' <<<"$store_json")"
 echo "IS_SIMULATED=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo json_encode($j["data"]["measurement"]["is_simulated"] ?? null);' <<<"$store_json")"
+echo "DIAGNOSIS=$diagnosis_json"
+echo "CONCLUSION=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["data"]["conclusion_code"] ?? "";' <<<"$diagnosis_json")"
+echo "DIAGNOSIS_PACKET_LOSS=$(php -r '$j=json_decode(stream_get_contents(STDIN), true); echo $j["data"]["packet_loss_label"] ?? "";' <<<"$diagnosis_json")"

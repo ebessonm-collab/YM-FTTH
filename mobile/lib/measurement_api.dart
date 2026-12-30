@@ -52,6 +52,62 @@ class TestSessionSummary {
   final String? wifiConnectionState;
 }
 
+class DiagnosisHypothesis {
+  const DiagnosisHypothesis({
+    required this.code,
+    required this.label,
+    required this.confidence,
+  });
+
+  final String code;
+  final String label;
+  final double confidence;
+}
+
+class DiagnosisLimitation {
+  const DiagnosisLimitation({required this.code, required this.label});
+
+  final String code;
+  final String label;
+}
+
+class DiagnosisRecommendation {
+  const DiagnosisRecommendation({required this.code, required this.body});
+
+  final String code;
+  final String body;
+}
+
+class DiagnosisResult {
+  const DiagnosisResult({
+    required this.testSessionId,
+    required this.diagnosticStatus,
+    required this.conclusionCode,
+    required this.conclusionLabel,
+    required this.confidence,
+    required this.hypotheses,
+    required this.limitations,
+    required this.recommendations,
+    required this.disclaimer,
+    required this.packetLossLabel,
+    this.engineVersion,
+    this.rulesetVersion,
+  });
+
+  final String testSessionId;
+  final String diagnosticStatus;
+  final String conclusionCode;
+  final String conclusionLabel;
+  final double confidence;
+  final List<DiagnosisHypothesis> hypotheses;
+  final List<DiagnosisLimitation> limitations;
+  final List<DiagnosisRecommendation> recommendations;
+  final String disclaimer;
+  final String packetLossLabel;
+  final String? engineVersion;
+  final String? rulesetVersion;
+}
+
 class MeasurementRunResult {
   const MeasurementRunResult({
     required this.session,
@@ -62,6 +118,7 @@ class MeasurementRunResult {
     required this.packetLossAvailable,
     required this.wifi,
     this.httpResponseTimeVariationMs,
+    this.diagnosis,
   });
 
   final TestSessionSummary session;
@@ -72,6 +129,7 @@ class MeasurementRunResult {
   final double? httpResponseTimeVariationMs;
   final bool packetLossAvailable;
   final WifiSnapshot wifi;
+  final DiagnosisResult? diagnosis;
 }
 
 class MeasurementApi {
@@ -103,6 +161,15 @@ class MeasurementApi {
         .whereType<Map<String, dynamic>>()
         .map(_summaryFrom)
         .toList(growable: false);
+  }
+
+  Future<DiagnosisResult> diagnosis(String sessionId) async {
+    final token = await _requireUserToken();
+    final data = await _apiGet('/tests/$sessionId/diagnosis', token);
+    if (data is! Map<String, dynamic>) {
+      throw Exception('Diagnostic illisible.');
+    }
+    return _diagnosisFrom(data);
   }
 
   Future<MeasurementRunResult> runRealTest() async {
@@ -221,6 +288,15 @@ class MeasurementApi {
       throw Exception('Résultat enregistré illisible.');
     }
 
+    DiagnosisResult? diagnosis;
+    try {
+      diagnosis = await this.diagnosis(sessionId);
+    } catch (_) {
+      diagnosis = stored['diagnosis'] is Map<String, dynamic>
+          ? _diagnosisFrom(stored['diagnosis'] as Map<String, dynamic>)
+          : null;
+    }
+
     return MeasurementRunResult(
       session: _summaryFrom(stored),
       downloadMbps: downloadMbps,
@@ -230,6 +306,60 @@ class MeasurementApi {
       httpResponseTimeVariationMs: variation,
       packetLossAvailable: false,
       wifi: wifi,
+      diagnosis: diagnosis,
+    );
+  }
+
+  DiagnosisResult _diagnosisFrom(Map<String, dynamic> raw) {
+    final hypotheses = (raw['hypotheses'] is List)
+        ? (raw['hypotheses'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (item) => DiagnosisHypothesis(
+                  code: '${item['code'] ?? ''}',
+                  label: '${item['label'] ?? ''}',
+                  confidence: _asDouble(item['confidence']) ?? 0,
+                ),
+              )
+              .toList(growable: false)
+        : const <DiagnosisHypothesis>[];
+    final limitations = (raw['limitations'] is List)
+        ? (raw['limitations'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (item) => DiagnosisLimitation(
+                  code: '${item['code'] ?? ''}',
+                  label: '${item['label'] ?? ''}',
+                ),
+              )
+              .toList(growable: false)
+        : const <DiagnosisLimitation>[];
+    final recommendations = (raw['recommendations'] is List)
+        ? (raw['recommendations'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (item) => DiagnosisRecommendation(
+                  code: '${item['code'] ?? ''}',
+                  body: '${item['body'] ?? ''}',
+                ),
+              )
+              .toList(growable: false)
+        : const <DiagnosisRecommendation>[];
+
+    return DiagnosisResult(
+      testSessionId: '${raw['test_session_id'] ?? ''}',
+      diagnosticStatus: '${raw['diagnostic_status'] ?? ''}',
+      conclusionCode: '${raw['conclusion_code'] ?? ''}',
+      conclusionLabel:
+          '${raw['conclusion_label'] ?? raw['conclusion_code'] ?? ''}',
+      confidence: _asDouble(raw['confidence']) ?? 0,
+      hypotheses: hypotheses,
+      limitations: limitations,
+      recommendations: recommendations,
+      disclaimer: '${raw['disclaimer'] ?? ''}',
+      packetLossLabel: '${raw['packet_loss_label'] ?? 'non disponible'}',
+      engineVersion: raw['engine_version'] as String?,
+      rulesetVersion: raw['ruleset_version'] as String?,
     );
   }
 

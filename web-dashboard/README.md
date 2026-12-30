@@ -6,7 +6,7 @@ Interface des équipes : vue générale, alertes, cartographie, incidents et ana
 
 ## État
 
-Phase 2 : Vue.js 3, Vite et TypeScript. Connexion par cookies Sanctum et CSRF. Aucun jeton de session n'est stocké dans `localStorage`. Les écrans métier arrivent surtout en Phase 7.
+Phase 4 : Vue.js 3, cookies Sanctum, consultation en lecture seule d'un diagnostic par identifiant de session, selon les rôles autorisés. Les écrans métier complets restent en Phase 7.
 
 ## Lancement local
 

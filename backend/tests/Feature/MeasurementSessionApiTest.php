@@ -80,7 +80,8 @@ class MeasurementSessionApiTest extends TestCase
             ->assertJsonPath('data.measurement.packet_loss_pct', null)
             ->assertJsonPath('data.measurement.packet_loss_label', 'non disponible')
             ->assertJsonPath('data.measurement.is_simulated', false)
-            ->assertJsonPath('data.diagnosis', null)
+            ->assertJsonPath('data.diagnosis.conclusion_code', 'connexion_satisfaisante')
+            ->assertJsonPath('data.diagnosis.packet_loss_label', 'non disponible')
             ->assertJsonMissingPath('data.measurement.jitter_ms');
 
         $this->getJson('/api/v1/tests')

@@ -61,6 +61,11 @@ class TestSession extends Model
         return $this->hasOne(WifiMeasurement::class);
     }
 
+    public function diagnosisRun(): HasOne
+    {
+        return $this->hasOne(DiagnosisRun::class);
+    }
+
     public function isExpired(): bool
     {
         return $this->expires_at !== null && $this->expires_at->isPast();

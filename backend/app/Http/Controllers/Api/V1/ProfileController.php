@@ -28,6 +28,8 @@ class ProfileController extends Controller
             'geographic_zone_id' => ['nullable', 'uuid', Rule::exists('geographic_zones', 'id')],
             'declared_offer_label' => ['nullable', 'string', 'max:120'],
             'declared_subscriber_ref' => ['nullable', 'string', 'max:80'],
+            'declared_download_mbps' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'declared_upload_mbps' => ['nullable', 'numeric', 'min:0', 'max:10000'],
         ]);
 
         if (array_key_exists('name', $validated)) {
@@ -43,6 +45,12 @@ class ProfileController extends Controller
             'declared_subscriber_ref' => array_key_exists('declared_subscriber_ref', $validated)
                 ? $validated['declared_subscriber_ref']
                 : $profile->declared_subscriber_ref,
+            'declared_download_mbps' => array_key_exists('declared_download_mbps', $validated)
+                ? $validated['declared_download_mbps']
+                : $profile->declared_download_mbps,
+            'declared_upload_mbps' => array_key_exists('declared_upload_mbps', $validated)
+                ? $validated['declared_upload_mbps']
+                : $profile->declared_upload_mbps,
             'subscription_info_verified' => false,
         ])->save();
 

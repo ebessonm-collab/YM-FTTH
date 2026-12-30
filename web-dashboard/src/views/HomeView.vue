@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchHealth, type HealthData } from '../api/health'
+import { fetchDiagnosis, type DiagnosisData } from '../api/diagnosis'
 import { getCurrentUser, logout } from '../auth/session'
 
 const router = useRouter()
@@ -11,6 +12,13 @@ const errorMessage = ref('')
 const health = ref<HealthData | null>(null)
 const requestId = ref('')
 const demoMode = ref(true)
+const sessionId = ref('')
+const diagnosisLoading = ref(false)
+const diagnosisError = ref('')
+const diagnosis = ref<DiagnosisData | null>(null)
+const canReadDiagnosis = Boolean(
+  user?.permissions.includes('diagnosis.read.any') || user?.roles.includes('administrator'),
+)
 
 async function loadHealth(): Promise<void> {
   loading.value = true
@@ -35,6 +43,21 @@ async function signOut(): Promise<void> {
   await router.push({ name: 'login' })
 }
 
+async function loadDiagnosis(): Promise<void> {
+  diagnosisLoading.value = true
+  diagnosisError.value = ''
+  diagnosis.value = null
+  try {
+    const payload = await fetchDiagnosis(sessionId.value.trim())
+    diagnosis.value = payload.data
+  } catch (error) {
+    diagnosisError.value =
+      error instanceof Error ? error.message : 'Impossible de lire le diagnostic.'
+  } finally {
+    diagnosisLoading.value = false
+  }
+}
+
 onMounted(() => {
   void loadHealth()
 })
@@ -46,7 +69,7 @@ onMounted(() => {
 
     <header class="header">
       <div>
-        <p class="eyebrow">Préparation Phase 4 — indicateurs honnêtes</p>
+        <p class="eyebrow">Phase 4 — consultation des diagnostics</p>
         <h1>Dashboard opérateur</h1>
       </div>
       <button type="button" class="secondary" @click="signOut">Déconnexion</button>
@@ -65,6 +88,41 @@ onMounted(() => {
       <p>Perte de paquets : non disponible. Elle n’est jamais déduite des échanges HTTP/TCP.</p>
       <p>Variation du temps de réponse HTTP : indicateur complémentaire. Ce n’est pas un jitter réseau au sens strict.</p>
       <p>SSID et BSSID : non collectés.</p>
+    </section>
+
+    <section class="card" v-if="canReadDiagnosis">
+      <h2>Diagnostic d’un test</h2>
+      <p>Consultation en lecture seule. Une hypothèse n’est pas une panne confirmée.</p>
+      <label>
+        Identifiant de session
+        <input v-model="sessionId" type="text" placeholder="UUID de la session de test" />
+      </label>
+      <button type="button" :disabled="diagnosisLoading || sessionId.trim() === ''" @click="loadDiagnosis">
+        Afficher le diagnostic
+      </button>
+      <p v-if="diagnosisLoading">Lecture du diagnostic…</p>
+      <p v-else-if="diagnosisError" class="error">{{ diagnosisError }}</p>
+      <div v-else-if="diagnosis" class="diagnosis">
+        <p><strong>Conclusion :</strong> {{ diagnosis.conclusion_label }}</p>
+        <p><strong>Statut :</strong> {{ diagnosis.diagnostic_status }}</p>
+        <p><strong>Confiance :</strong> {{ diagnosis.confidence }}</p>
+        <p><strong>Perte de paquets :</strong> {{ diagnosis.packet_loss_label }}</p>
+        <p v-if="diagnosis.hypotheses.length"><strong>Hypothèses</strong></p>
+        <ul>
+          <li v-for="item in diagnosis.hypotheses" :key="item.code">
+            {{ item.label }} ({{ item.confidence }})
+          </li>
+        </ul>
+        <p v-if="diagnosis.limitations.length"><strong>Limitations</strong></p>
+        <ul>
+          <li v-for="item in diagnosis.limitations" :key="item.code">{{ item.label }}</li>
+        </ul>
+        <p v-if="diagnosis.recommendations.length"><strong>Recommandations</strong></p>
+        <ul>
+          <li v-for="item in diagnosis.recommendations" :key="item.code">{{ item.body }}</li>
+        </ul>
+        <p class="disclaimer">{{ diagnosis.disclaimer }}</p>
+      </div>
     </section>
 
     <section class="card" aria-live="polite">
@@ -193,5 +251,23 @@ dd {
 }
 .error {
   color: #9b1c1c;
+}
+label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  font-family: Arial, sans-serif;
+}
+input {
+  padding: 8px;
+  border: 1px solid #d5dde6;
+  border-radius: 8px;
+}
+.diagnosis {
+  margin-top: 12px;
+  font-family: Arial, sans-serif;
+}
+.disclaimer {
+  color: #5b6775;
 }
 </style>

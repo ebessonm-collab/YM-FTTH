@@ -32,8 +32,8 @@ class MetaApiTest extends TestCase
         $this->getJson('/api/v1/meta')
             ->assertOk()
             ->assertJsonPath('data.api_version', 'v1')
-            ->assertJsonPath('data.app_version', '0.3.1')
-            ->assertJsonPath('data.phase', 3)
+            ->assertJsonPath('data.app_version', '0.4.0')
+            ->assertJsonPath('data.phase', 4)
             ->assertJsonPath('data.auth', 'sanctum')
             ->assertJsonPath('data.demo_mode', true)
             ->assertJsonPath('meta.demo_mode', true);

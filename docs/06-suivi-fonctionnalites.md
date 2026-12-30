@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** préparation Phase 4, 30 décembre 2026  
+**Dernière mise à jour :** Phase 4, 30 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -82,11 +82,13 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Élément | État | Preuve |
 | --- | --- | --- |
 | Conception du moteur | terminée | [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md), relecture finale de Martial intégrée |
-| Règles explicables | non commencée | code du moteur volontairement non commencé |
-| Hypothèses et confiance | non commencée | |
-| Recommandations | non commencée | |
-| Seuils configurables | cadrée | seuils initiaux proposés dans docs/11, non officiels Moov |
+| Règles explicables | terminée | module Laravel `Diagnosis`, R1 à R10, tests unitaires S1–S15 |
+| Hypothèses et confiance | terminée | formule docs/11, plancher `0.35`, frontières F34/F35/F36 |
+| Recommandations | terminée | persistées dans `recommendations`, affichées mobile et dashboard |
+| Seuils configurables | terminée | `config/diagnosis.php` et table `diagnosis_settings` |
+| API diagnostic | terminée | `GET /api/v1/tests/{id}/diagnosis`, isolation et rôles testés |
 | Compte rendu de préparation | terminée | [comptes-rendus/phase-4-preparation.md](comptes-rendus/phase-4-preparation.md) |
+| Compte rendu Phase 4 | terminée | [comptes-rendus/phase-4.md](comptes-rendus/phase-4.md) |
 
 ## Phase 5 — Signalements
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\NetworkMeasurement;
 use App\Models\TestServer;
 use App\Models\TestSession;
+use App\Modules\Diagnosis\DiagnosisRunner;
 use App\Services\MeasurementTokenService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
@@ -22,8 +23,8 @@ class TestSessionController extends Controller
     public function __construct(
         private readonly MeasurementTokenService $tokens,
         private readonly WifiMeasurementRecorder $wifiRecorder,
-    ) {
-    }
+        private readonly DiagnosisRunner $diagnosisRunner,
+    ) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -96,7 +97,7 @@ class TestSessionController extends Controller
 
         $perPage = (int) ($validated['per_page'] ?? 20);
         $query = TestSession::query()
-            ->with(['server', 'networkMeasurement', 'wifiMeasurement'])
+            ->with(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun'])
             ->where('user_id', $user->id)
             ->orderByDesc('created_at');
 
@@ -272,7 +273,10 @@ class TestSessionController extends Controller
             'is_simulated' => false,
         ], $request);
 
-        return ApiResponse::success($this->sessionPayload($session->fresh(['server', 'networkMeasurement', 'wifiMeasurement'])));
+        $fresh = $session->fresh(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun', 'user.profile']);
+        $this->diagnosisRunner->runWithoutBlocking($fresh);
+
+        return ApiResponse::success($this->sessionPayload($fresh->fresh(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun'])));
     }
 
     private function ownedSession(Request $request, string $id): TestSession|JsonResponse
@@ -283,7 +287,7 @@ class TestSessionController extends Controller
         }
 
         $session = TestSession::query()
-            ->with(['server', 'networkMeasurement', 'wifiMeasurement'])
+            ->with(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun'])
             ->where('id', $id)
             ->where('user_id', $user->id)
             ->first();
@@ -354,8 +358,10 @@ class TestSessionController extends Controller
                 'disclaimer' => 'Mesure de bout en bout depuis le téléphone vers le serveur du prototype. Ce n\'est pas une mesure officielle de Moov Africa.',
             ],
             'wifi' => $this->wifiRecorder->toApi($wifi),
-            'diagnosis' => null,
-            'diagnosis_notice' => 'Le diagnostic sera produit en Phase 4, après validation de la conception. Aucune conclusion n\'est établie à partir de cette seule mesure.',
+            'diagnosis' => $session->diagnosisRun?->payload,
+            'diagnosis_notice' => $session->diagnosisRun === null
+                ? 'Aucun diagnostic n\'est encore enregistré pour cette session.'
+                : 'Hypothèses de prototype, pas une confirmation de panne. Ce n\'est pas une mesure officielle de Moov Africa.',
         ];
 
         if ($token !== null) {

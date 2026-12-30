@@ -8,6 +8,7 @@ import 'package:moov_connect_ai/main.dart';
 
 import 'dart:convert';
 
+import 'package:moov_connect_ai/diagnosis_result_card.dart';
 import 'package:moov_connect_ai/measurement_api.dart';
 import 'package:moov_connect_ai/token_store.dart';
 import 'package:moov_connect_ai/wifi_info.dart';
@@ -271,6 +272,16 @@ void main() {
             headers: {'content-type': 'application/json'},
           );
         }
+        if (request.method == 'GET' &&
+            request.url.path.contains('/diagnosis')) {
+          return http.Response(
+            '''
+{"data":{"test_session_id":"3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210","diagnostic_status":"inconclusive","conclusion_code":"resultat_insuffisant","conclusion_label":"Résultat insuffisant pour conclure","confidence":0.20,"hypotheses":[],"limitations":[{"code":"wifi_indisponible","label":"Le RSSI n'est pas disponible. Cette absence n'est pas une preuve que le Wi-Fi est correct."}],"recommendations":[{"code":"relancer_test_complet","body":"Relancez un test complet."}],"disclaimer":"Hypothèses, pas une confirmation de panne.","packet_loss_available":false,"packet_loss_label":"non disponible","engine_version":"4.0.0","ruleset_version":"2026-12-30-r2"},"meta":{"request_id":"x","demo_mode":true}}
+''',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         return http.Response('{"error":{"message":"inattendu"}}', 500);
       });
 
@@ -292,6 +303,63 @@ void main() {
       expect(
         posted!['network']['http_response_time_variation_available'],
         isTrue,
+      );
+      expect(result.diagnosis, isNotNull);
+      expect(result.diagnosis!.packetLossLabel, 'non disponible');
+    },
+  );
+
+  testWidgets(
+    'l’écran de diagnostic affiche conclusion, confiance et limites',
+    (tester) async {
+      const diagnosis = DiagnosisResult(
+        testSessionId: '3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210',
+        diagnosticStatus: 'conclusive',
+        conclusionCode: 'degradation_probable_wifi',
+        conclusionLabel: 'Dégradation probable du Wi-Fi local',
+        confidence: 0.57,
+        hypotheses: [
+          DiagnosisHypothesis(
+            code: 'degradation_probable_wifi',
+            label: 'Le signal Wi-Fi observé est faible pendant un débit bas.',
+            confidence: 0.57,
+          ),
+        ],
+        limitations: [
+          DiagnosisLimitation(
+            code: 'perte_de_paquets_non_disponible',
+            label: 'La perte de paquets reste non disponible.',
+          ),
+        ],
+        recommendations: [
+          DiagnosisRecommendation(
+            code: 'wifi_rapprocher_routeur',
+            body: 'Rapprochez-vous du routeur, puis relancez un test.',
+          ),
+        ],
+        disclaimer: 'Hypothèses, pas une confirmation de panne. Ce n’est pas une mesure officielle de Moov Africa.',
+        packetLossLabel: 'non disponible',
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: DiagnosisResultCard(diagnosis: diagnosis)),
+        ),
+      );
+
+      expect(find.text('Résultat du diagnostic'), findsOneWidget);
+      expect(
+        find.textContaining('Dégradation probable du Wi-Fi local'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Confiance : 57 %'), findsOneWidget);
+      expect(find.text('Perte de paquets : non disponible'), findsOneWidget);
+      expect(find.text('Hypothèses'), findsOneWidget);
+      expect(find.text('Limitations'), findsOneWidget);
+      expect(find.text('Recommandations'), findsOneWidget);
+      expect(
+        find.textContaining('pas une confirmation de panne'),
+        findsOneWidget,
       );
     },
   );

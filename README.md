@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phase 3 terminée. Préparation Phase 4 en cours : indicateurs honnêtes, collecte Wi-Fi facultative, conception du moteur de diagnostic. Le moteur n'est pas encore codé.
+- **État :** Phase 4 terminée. Moteur de diagnostic déterministe dans Laravel, hypothèses explicables, sans modèle ML.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -67,12 +67,13 @@ YM-FTTH/
 | [docs/08-modules-et-dependances.md](docs/08-modules-et-dependances.md) | Modules et dépendances |
 | [docs/09-modele-conceptuel.md](docs/09-modele-conceptuel.md) | Modèle conceptuel |
 | [docs/10-plan-et-criteres-acceptation.md](docs/10-plan-et-criteres-acceptation.md) | Plan et critères de chaque phase |
-| [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md) | Conception du moteur de diagnostic, à valider avant le code |
+| [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md) | Conception validée du moteur de diagnostic |
 | [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
 | [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
 | [docs/comptes-rendus/phase-2.md](docs/comptes-rendus/phase-2.md) | Compte rendu Phase 2 |
 | [docs/comptes-rendus/phase-3.md](docs/comptes-rendus/phase-3.md) | Compte rendu Phase 3 |
 | [docs/comptes-rendus/phase-4-preparation.md](docs/comptes-rendus/phase-4-preparation.md) | Compte rendu préparation Phase 4 |
+| [docs/comptes-rendus/phase-4.md](docs/comptes-rendus/phase-4.md) | Compte rendu Phase 4 |
 
 ## État d'avancement
 
@@ -84,7 +85,7 @@ YM-FTTH/
 
 **Phase 3 — faite :** serveur de mesure Go dans Docker, sessions de test, jetons temporaires, collecte réelle, enregistrement et historique abonné.
 
-**Préparation Phase 4 — en cours de validation :** perte de paquets toujours « non disponible », variation du temps de réponse HTTP nommée explicitement, collecte Wi-Fi facultative sans SSID/BSSID, conception du moteur dans [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md). Le code du moteur attend la validation de Martial.
+**Phase 4 — faite :** moteur de diagnostic Laravel, règles R1 à R10, confiance explicable, `GET /api/v1/tests/{id}/diagnosis`, affichage Flutter et consultation dashboard en lecture seule.
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 

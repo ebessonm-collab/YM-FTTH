@@ -34,6 +34,8 @@ class UserPayload
                 ] : null,
                 'declared_offer_label' => $user->profile->declared_offer_label,
                 'declared_subscriber_ref' => $user->profile->declared_subscriber_ref,
+                'declared_download_mbps' => $user->profile->declared_download_mbps,
+                'declared_upload_mbps' => $user->profile->declared_upload_mbps,
                 'subscription_info_verified' => false,
                 'subscription_notice' => 'Les informations d\'abonnement sont déclaratives. Elles ne sont pas vérifiées auprès de Moov Africa.',
             ] : null,

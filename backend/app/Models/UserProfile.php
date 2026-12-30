@@ -12,12 +12,16 @@ class UserProfile extends Model
         'geographic_zone_id',
         'declared_offer_label',
         'declared_subscriber_ref',
+        'declared_download_mbps',
+        'declared_upload_mbps',
         'subscription_info_verified',
     ];
 
     protected function casts(): array
     {
         return [
+            'declared_download_mbps' => 'float',
+            'declared_upload_mbps' => 'float',
             'subscription_info_verified' => 'boolean',
         ];
     }

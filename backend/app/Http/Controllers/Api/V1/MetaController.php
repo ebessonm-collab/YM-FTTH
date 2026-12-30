@@ -13,7 +13,7 @@ class MetaController extends Controller
         return ApiResponse::success([
             'api_version' => (string) config('moov.api_version'),
             'app_version' => (string) config('moov.app_version'),
-            'phase' => 3,
+            'phase' => 4,
             'auth' => 'sanctum',
             'auth_modes' => [
                 'mobile' => 'bearer_token',

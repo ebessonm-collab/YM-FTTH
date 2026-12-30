@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AdminCatalogController;
 use App\Http\Controllers\Api\V1\AdminTestServerController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DiagnosisController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IsolationController;
 use App\Http\Controllers\Api\V1\MetaController;
@@ -53,6 +54,7 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('throttle:measurement-session');
             Route::get('/tests/{id}', [TestSessionController::class, 'show']);
             Route::post('/tests/{id}/results', [TestSessionController::class, 'storeResults']);
+            Route::get('/tests/{id}/diagnosis', [DiagnosisController::class, 'show']);
 
             Route::get('/reports', [IsolationController::class, 'reports']);
             Route::get('/reports/{report}', [IsolationController::class, 'showReport']);
@@ -77,6 +79,10 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:test_servers.manage');
             Route::post('/admin/test-servers', [AdminTestServerController::class, 'store'])
                 ->middleware('permission:test_servers.manage');
+            Route::get('/admin/diagnosis-settings', [DiagnosisController::class, 'settings'])
+                ->middleware('permission:diagnosis.settings.manage');
+            Route::put('/admin/diagnosis-settings', [DiagnosisController::class, 'updateSettings'])
+                ->middleware('permission:diagnosis.settings.manage');
         });
     });
 });
