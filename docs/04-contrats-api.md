@@ -1,6 +1,6 @@
 # Contrats API — Moov Connect AI
 
-**Phase :** 3 — Serveur de mesure et collecte  
+**Phase :** préparation Phase 4 — décisions post-Phase 3 appliquées, conception du diagnostic rédigée, moteur non codé  
 **Préfixe :** `/api/v1`  
 **Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2, d'isolation, de sessions de test et d'historique sont implémentées. Le diagnostic, le signalement complet et le dashboard métier restent un contrat.
 
@@ -203,8 +203,8 @@ Le téléphone appelle ensuite `base_url` directement. Laravel ne relaie pas le 
     "download_mbps": 42.5,
     "upload_mbps": 11.2,
     "rtt_ms": 28.4,
-    "jitter_ms": 3.1,
-    "jitter_available": true,
+    "http_response_time_variation_ms": 3.1,
+    "http_response_time_variation_available": true,
     "packet_loss_pct": null,
     "packet_loss_available": false,
     "packet_loss_unavailable_reason": "http_tcp_cannot_establish_packet_loss",
@@ -212,9 +212,24 @@ Le téléphone appelle ensuite `base_url` directement. Laravel ne relaie pas le 
   },
   "wifi": {
     "available": true,
+    "collection_status": "collected",
+    "connection_state": "connected",
+    "connection_state_status": "available",
+    "connection_state_source": "android_connectivity_manager",
     "rssi_dbm": -67,
+    "rssi_status": "available",
+    "rssi_source": "android_wifi_manager",
+    "link_speed_mbps": 144,
+    "link_speed_status": "available",
+    "link_speed_source": "android_wifi_manager",
+    "frequency_mhz": 5180,
+    "frequency_status": "available",
+    "frequency_source": "android_wifi_manager",
     "band_ghz": 5,
-    "ssid_collected": false
+    "band_status": "available",
+    "band_source": "android_wifi_manager",
+    "ssid_collected": false,
+    "bssid_collected": false
   },
   "conditions": {
     "connection_type": "wifi",
@@ -229,10 +244,14 @@ Règles :
 - le jeton doit correspondre à la session et ne pas être expiré ;
 - les valeurs numériques sont bornées et validées ;
 - un second envoi identique est rejoué de façon idempotente, pour éviter les doublons ;
-- le SSID n'est pas collecté par défaut ;
+- le SSID et le BSSID ne sont jamais collectés à ce stade ; leur présence dans le corps est refusée ;
+- chaque champ Wi-Fi est facultatif et porte un statut (`available`, `permission_denied`, `unsupported`, `not_connected_to_wifi`, `unavailable`, `consent_not_granted`, `not_collected`, `error`) et une provenance ;
+- sans consentement `measurements` de la Phase 2, les valeurs Wi-Fi ne sont pas persistées ; le test réseau reste enregistré ;
+- une collecte Wi-Fi indisponible n'empêche pas l'enregistrement de la mesure ;
 - `zone_id` désigne une zone autorisée, pas une adresse ;
-- si `packet_loss_available` vaut `false`, `packet_loss_pct` doit rester `null` ; une valeur inventée est refusée ;
-- le jitter, s'il est fourni, provient de la variation des RTT HTTP successifs.
+- `packet_loss_available` doit rester `false` et `packet_loss_pct` doit rester `null` tant qu'une méthode UDP ou ICMP fiable n'est pas implémentée ; une valeur inventée ou déduite de HTTP/TCP est refusée ;
+- `http_response_time_variation_ms` est la variation du temps de réponse HTTP, indicateur complémentaire ; ce n'est pas un jitter réseau au sens strict ;
+- les anciens champs `jitter_ms` et `jitter_available` restent acceptés en entrée pendant la transition, puis sont stockés et renvoyés sous le nom explicite.
 
 Les valeurs ci-dessus sont un exemple de contrat. Ce ne sont pas des mesures Moov Africa.
 
@@ -374,7 +393,7 @@ Ce serveur Go n'est pas préfixé par `/api/v1` Laravel. Port local : `8085`. Il
 | Méthode | Chemin | Auth | Rôle |
 | --- | --- | --- | --- |
 | GET | `/health` | Non, limité | Disponibilité |
-| GET | `/config` | Jeton de mesure | Limites, jitter, perte de paquets |
+| GET | `/config` | Jeton de mesure | Limites, variation du temps de réponse HTTP, perte de paquets |
 | GET | `/ping` | Jeton de mesure | Échantillon RTT HTTP |
 | GET | `/download` | Jeton de mesure | Flux descendant |
 | POST | `/upload` | Jeton de mesure | Flux montant |
@@ -415,9 +434,9 @@ Le serveur refuse un jeton absent, mal formé, mal signé, expiré ou hors péri
 ### 11.2. Honnêteté des indicateurs
 
 - débit descendant et montant : octets réellement transférés divisés par la durée observée ;
-- latence : médiane des RTT HTTP `/ping` ;
-- jitter : moyenne des écarts absolus entre RTT HTTP successifs ;
-- perte de paquets : non disponible avec HTTP/TCP. L'API enregistre `packet_loss_available=false` et le libellé `non disponible`.
+- latence : médiane des temps de réponse HTTP `/ping` ;
+- variation du temps de réponse HTTP : moyenne des écarts absolus entre temps de réponse HTTP successifs. Indicateur complémentaire, distinct d'un jitter réseau ICMP/UDP ;
+- perte de paquets : **non disponible**. HTTP/TCP ne permet pas de l'établir. Aucune déduction n'est faite à partir des échanges HTTP/TCP. L'API enregistre `packet_loss_available=false` et le libellé `non disponible`.
 
 ## 12. Moteur Python
 
@@ -479,4 +498,4 @@ Pourquoi `health` reste public :
 
 Si la base ou PostGIS ne répond pas, le statut HTTP est `503` et `data.status` vaut `degraded`.
 
-`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 3, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa.
+`GET /api/v1/meta`, une fois authentifié, renvoie la version d'API, la phase 3, les modes d'authentification, le mode démonstration et un rappel qu'il n'y a aucune intégration Moov Africa. Le moteur de diagnostic Phase 4 n'est pas encore exposé.

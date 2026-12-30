@@ -16,7 +16,7 @@ import (
 func testConfig() config.Config {
 	return config.Config{
 		TokenSecret:            "secret-local-test",
-		Version:                "0.3.0",
+		Version:                "0.3.1",
 		DemoMode:               true,
 		HealthRatePerMinute:    60,
 		TokenRatePerMinute:     120,
@@ -263,5 +263,14 @@ func TestConfigDeclaresPacketLossUnavailable(t *testing.T) {
 	}
 	if !bytes.Contains(rec.Body.Bytes(), []byte(`"available":false`)) {
 		t.Fatalf("config: %s", rec.Body.String())
+	}
+	if !bytes.Contains(rec.Body.Bytes(), []byte(`"label":"non disponible"`)) {
+		t.Fatalf("packet loss label missing: %s", rec.Body.String())
+	}
+	if !bytes.Contains(rec.Body.Bytes(), []byte(`"http_response_time_variation"`)) {
+		t.Fatalf("http response time variation missing: %s", rec.Body.String())
+	}
+	if bytes.Contains(rec.Body.Bytes(), []byte(`"jitter"`)) {
+		t.Fatalf("legacy jitter key still present: %s", rec.Body.String())
 	}
 }

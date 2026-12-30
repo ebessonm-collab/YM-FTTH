@@ -33,7 +33,7 @@ func Load() Config {
 		Host:                   env("MEASUREMENT_HOST", "0.0.0.0"),
 		Port:                   env("MEASUREMENT_PORT", "8085"),
 		TokenSecret:            env("MEASUREMENT_TOKEN_SECRET", ""),
-		Version:                env("MEASUREMENT_VERSION", "0.3.0"),
+		Version:                env("MEASUREMENT_VERSION", "0.3.1"),
 		DemoMode:               envBool("DEMO_MODE", true),
 		HealthRatePerMinute:    envInt("MEASUREMENT_HEALTH_RATE_PER_MINUTE", 60),
 		TokenRatePerMinute:     envInt("MEASUREMENT_TOKEN_RATE_PER_MINUTE", 120),

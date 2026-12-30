@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mesure réelle de bout en bout : Laravel -> jeton -> Go -> résultats -> Laravel.
-# Aucun résultat n'est inventé : les débits, la latence et le jitter sont calculés
-# à partir des transferts et des RTT HTTP réellement observés.
+# Aucun résultat n'est inventé : les débits, la latence et la variation du temps
+# de réponse HTTP sont calculés à partir des transferts et des RTT HTTP observés.
+# La perte de paquets reste non disponible : elle n'est pas déduite de HTTP/TCP.
 set -euo pipefail
 
 API_BASE_URL="${API_BASE_URL:-http://127.0.0.1:8000/api/v1}"
@@ -77,9 +78,9 @@ with urllib.request.urlopen(req, timeout=30) as resp:
 upload_s = time.perf_counter() - upload_started
 uploaded = int(upload_body["bytes_received"])
 
-jitter = None
+variation = None
 if len(rtts) >= 2:
-    jitter = sum(abs(rtts[i] - rtts[i - 1]) for i in range(1, len(rtts))) / (len(rtts) - 1)
+    variation = sum(abs(rtts[i] - rtts[i - 1]) for i in range(1, len(rtts))) / (len(rtts) - 1)
 
 result = {
     "download_bytes": downloaded,
@@ -87,8 +88,8 @@ result = {
     "download_mbps": round((downloaded * 8) / download_s / 1_000_000, 2),
     "upload_mbps": round((uploaded * 8) / upload_s / 1_000_000, 2),
     "rtt_ms": round(statistics.median(rtts), 2),
-    "jitter_ms": None if jitter is None else round(jitter, 2),
-    "jitter_available": jitter is not None,
+    "http_response_time_variation_ms": None if variation is None else round(variation, 2),
+    "http_response_time_variation_available": variation is not None,
     "packet_loss_available": False,
     "packet_loss_pct": None,
     "rtts_ms": [round(x, 2) for x in rtts],
@@ -102,8 +103,8 @@ finished_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 download_mbps="$(php -r 'echo json_decode(file_get_contents("/tmp/moov-measure-result.json"), true)["download_mbps"];')"
 upload_mbps="$(php -r 'echo json_decode(file_get_contents("/tmp/moov-measure-result.json"), true)["upload_mbps"];')"
 rtt_ms="$(php -r 'echo json_decode(file_get_contents("/tmp/moov-measure-result.json"), true)["rtt_ms"];')"
-jitter_ms="$(php -r '$j=json_decode(file_get_contents("/tmp/moov-measure-result.json"), true); echo $j["jitter_ms"] === null ? "null" : $j["jitter_ms"];')"
-jitter_available="$(php -r 'echo json_decode(file_get_contents("/tmp/moov-measure-result.json"), true)["jitter_available"] ? "true" : "false";')"
+variation_ms="$(php -r '$j=json_decode(file_get_contents("/tmp/moov-measure-result.json"), true); echo $j["http_response_time_variation_ms"] === null ? "null" : $j["http_response_time_variation_ms"];')"
+variation_available="$(php -r 'echo json_decode(file_get_contents("/tmp/moov-measure-result.json"), true)["http_response_time_variation_available"] ? "true" : "false";')"
 
 results_payload="$(cat <<JSON
 {
@@ -115,8 +116,8 @@ results_payload="$(cat <<JSON
     "download_mbps": $download_mbps,
     "upload_mbps": $upload_mbps,
     "rtt_ms": $rtt_ms,
-    "jitter_ms": $jitter_ms,
-    "jitter_available": $jitter_available,
+    "http_response_time_variation_ms": $variation_ms,
+    "http_response_time_variation_available": $variation_available,
     "packet_loss_pct": null,
     "packet_loss_available": false,
     "packet_loss_unavailable_reason": "http_tcp_cannot_establish_packet_loss",
@@ -124,13 +125,20 @@ results_payload="$(cat <<JSON
   },
   "wifi": {
     "available": false,
-    "rssi_dbm": null,
-    "band_ghz": null,
-    "ssid_collected": false
+    "collection_status": "unsupported",
+    "connection_state": "unknown",
+    "connection_state_status": "unsupported",
+    "connection_state_source": "platform_not_android",
+    "rssi_status": "unsupported",
+    "link_speed_status": "unsupported",
+    "frequency_status": "unsupported",
+    "band_status": "unsupported",
+    "ssid_collected": false,
+    "bssid_collected": false
   },
   "conditions": {
     "connection_type": "local-e2e",
-    "app_version": "0.3.0"
+    "app_version": "0.3.1"
   }
 }
 JSON

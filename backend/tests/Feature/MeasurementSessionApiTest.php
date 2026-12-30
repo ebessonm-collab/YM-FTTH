@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\NetworkMeasurement;
 use App\Models\TestServer;
 use App\Models\TestSession;
 use App\Models\User;
+use App\Models\UserConsent;
+use App\Models\WifiMeasurement;
 use App\Services\MeasurementTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -71,11 +74,14 @@ class MeasurementSessionApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.measurement.download_mbps', 12.5)
+            ->assertJsonPath('data.measurement.http_response_time_variation_available', true)
+            ->assertJsonPath('data.measurement.http_response_time_variation_label', 'variation du temps de réponse HTTP')
             ->assertJsonPath('data.measurement.packet_loss_available', false)
             ->assertJsonPath('data.measurement.packet_loss_pct', null)
             ->assertJsonPath('data.measurement.packet_loss_label', 'non disponible')
             ->assertJsonPath('data.measurement.is_simulated', false)
-            ->assertJsonPath('data.diagnosis', null);
+            ->assertJsonPath('data.diagnosis', null)
+            ->assertJsonMissingPath('data.measurement.jitter_ms');
 
         $this->getJson('/api/v1/tests')
             ->assertOk()
@@ -123,6 +129,161 @@ class MeasurementSessionApiTest extends TestCase
         $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
             ->assertStatus(422)
             ->assertJsonPath('error.code', 'validation_failed');
+    }
+
+    public function test_packet_loss_cannot_be_declared_available_without_udp_or_icmp(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['network']['packet_loss_available'] = true;
+        $payload['network']['packet_loss_pct'] = 1.2;
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'validation_failed');
+    }
+
+    public function test_legacy_jitter_fields_are_accepted_and_stored_under_explicit_name(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        unset($payload['network']['http_response_time_variation_ms'], $payload['network']['http_response_time_variation_available']);
+        $payload['network']['jitter_ms'] = 2.4;
+        $payload['network']['jitter_available'] = true;
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.measurement.http_response_time_variation_ms', 2.4)
+            ->assertJsonPath('data.measurement.http_response_time_variation_available', true);
+
+        $stored = NetworkMeasurement::query()->where('test_session_id', $created->json('data.id'))->firstOrFail();
+        $this->assertSame(2.4, $stored->http_response_time_variation_ms);
+        $this->assertTrue($stored->http_response_time_variation_available);
+    }
+
+    public function test_wifi_fields_are_stored_when_measurements_consent_is_granted(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        $this->grantMeasurementsConsent($user);
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['wifi'] = $this->wifiPayload();
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.wifi.available', true)
+            ->assertJsonPath('data.wifi.rssi_dbm', -62)
+            ->assertJsonPath('data.wifi.rssi_status', 'available')
+            ->assertJsonPath('data.wifi.rssi_source', 'android_wifi_manager')
+            ->assertJsonPath('data.wifi.link_speed_mbps', 144)
+            ->assertJsonPath('data.wifi.frequency_mhz', 5180)
+            ->assertJsonPath('data.wifi.band_ghz', 5)
+            ->assertJsonPath('data.wifi.connection_state', 'connected')
+            ->assertJsonPath('data.wifi.ssid_collected', false)
+            ->assertJsonPath('data.wifi.bssid_collected', false);
+
+        $this->assertDatabaseMissing('wifi_measurements', [
+            'test_session_id' => $created->json('data.id'),
+            'ssid_collected' => true,
+        ]);
+    }
+
+    public function test_wifi_unavailable_does_not_block_measurement_storage(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        $this->grantMeasurementsConsent($user);
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['wifi'] = [
+            'available' => false,
+            'collection_status' => 'permission_denied',
+            'connection_state' => 'unknown',
+            'connection_state_status' => 'permission_denied',
+            'connection_state_source' => 'android_connectivity_manager',
+            'rssi_status' => 'permission_denied',
+            'link_speed_status' => 'permission_denied',
+            'frequency_status' => 'permission_denied',
+            'band_status' => 'permission_denied',
+            'ssid_collected' => false,
+        ];
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.measurement.download_mbps', 12.5)
+            ->assertJsonPath('data.wifi.available', false)
+            ->assertJsonPath('data.wifi.collection_status', 'permission_denied')
+            ->assertJsonPath('data.wifi.rssi_dbm', null);
+    }
+
+    public function test_wifi_values_are_not_stored_without_measurements_consent(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['wifi'] = $this->wifiPayload();
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.wifi.available', false)
+            ->assertJsonPath('data.wifi.collection_status', 'consent_not_granted')
+            ->assertJsonPath('data.wifi.rssi_dbm', null)
+            ->assertJsonPath('data.wifi.link_speed_mbps', null);
+
+        $wifi = WifiMeasurement::query()->where('test_session_id', $created->json('data.id'))->firstOrFail();
+        $this->assertNull($wifi->rssi_dbm);
+        $this->assertSame('consent_not_granted', $wifi->rssi_status);
+    }
+
+    public function test_ssid_and_bssid_are_rejected(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        $this->grantMeasurementsConsent($user);
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['wifi'] = $this->wifiPayload();
+        $payload['wifi']['ssid'] = 'MaisonDemo';
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'validation_failed');
+
+        $payload['wifi'] = $this->wifiPayload();
+        $payload['wifi']['bssid'] = '00:11:22:33:44:55';
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertStatus(422);
+
+        $payload['wifi'] = $this->wifiPayload();
+        $payload['wifi']['ssid_collected'] = true;
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertStatus(422);
+    }
+
+    public function test_wifi_of_another_subscriber_is_not_visible(): void
+    {
+        $owner = User::factory()->withRole('subscriber')->create();
+        $other = User::factory()->withRole('subscriber')->create();
+        $this->grantMeasurementsConsent($owner);
+        Sanctum::actingAs($owner);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['wifi'] = $this->wifiPayload();
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)->assertOk();
+
+        Sanctum::actingAs($other);
+        $this->getJson('/api/v1/tests/'.$created->json('data.id'))
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'not_found');
     }
 
     public function test_second_identical_submit_is_idempotent(): void
@@ -175,6 +336,14 @@ class MeasurementSessionApiTest extends TestCase
         $this->assertNotNull(app(MeasurementTokenService::class));
     }
 
+    private function grantMeasurementsConsent(User $user): void
+    {
+        UserConsent::query()->updateOrCreate(
+            ['user_id' => $user->id, 'consent_type' => 'measurements'],
+            ['granted' => true, 'granted_at' => now(), 'source' => 'test'],
+        );
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -189,8 +358,8 @@ class MeasurementSessionApiTest extends TestCase
                 'download_mbps' => 12.5,
                 'upload_mbps' => 4.2,
                 'rtt_ms' => 18.4,
-                'jitter_ms' => 2.1,
-                'jitter_available' => true,
+                'http_response_time_variation_ms' => 2.1,
+                'http_response_time_variation_available' => true,
                 'packet_loss_pct' => null,
                 'packet_loss_available' => false,
                 'packet_loss_unavailable_reason' => 'http_tcp_cannot_establish_packet_loss',
@@ -198,14 +367,42 @@ class MeasurementSessionApiTest extends TestCase
             ],
             'wifi' => [
                 'available' => false,
-                'rssi_dbm' => null,
-                'band_ghz' => null,
+                'collection_status' => 'not_collected',
                 'ssid_collected' => false,
+                'bssid_collected' => false,
             ],
             'conditions' => [
                 'connection_type' => 'unknown',
-                'app_version' => '0.3.0',
+                'app_version' => '0.3.1',
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function wifiPayload(): array
+    {
+        return [
+            'available' => true,
+            'collection_status' => 'collected',
+            'connection_state' => 'connected',
+            'connection_state_status' => 'available',
+            'connection_state_source' => 'android_connectivity_manager',
+            'rssi_dbm' => -62,
+            'rssi_status' => 'available',
+            'rssi_source' => 'android_wifi_manager',
+            'link_speed_mbps' => 144,
+            'link_speed_status' => 'available',
+            'link_speed_source' => 'android_wifi_manager',
+            'frequency_mhz' => 5180,
+            'frequency_status' => 'available',
+            'frequency_source' => 'android_wifi_manager',
+            'band_ghz' => 5,
+            'band_status' => 'available',
+            'band_source' => 'android_wifi_manager',
+            'ssid_collected' => false,
+            'bssid_collected' => false,
         ];
     }
 }

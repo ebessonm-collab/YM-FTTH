@@ -13,9 +13,24 @@ class WifiMeasurement extends Model
     protected $fillable = [
         'test_session_id',
         'available',
+        'collection_status',
+        'connection_state',
+        'connection_state_status',
+        'connection_state_source',
         'rssi_dbm',
+        'rssi_status',
+        'rssi_source',
+        'link_speed_mbps',
+        'link_speed_status',
+        'link_speed_source',
+        'frequency_mhz',
+        'frequency_status',
+        'frequency_source',
         'band_ghz',
+        'band_status',
+        'band_source',
         'ssid_collected',
+        'bssid_collected',
         'is_simulated',
     ];
 
@@ -25,6 +40,7 @@ class WifiMeasurement extends Model
             'available' => 'boolean',
             'band_ghz' => 'float',
             'ssid_collected' => 'boolean',
+            'bssid_collected' => 'boolean',
             'is_simulated' => 'boolean',
         ];
     }

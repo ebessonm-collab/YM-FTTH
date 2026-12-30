@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase 3, 30 décembre 2026  
+**Dernière mise à jour :** préparation Phase 4, 30 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -69,19 +69,24 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Mesures depuis le client | terminée | e2e local Laravel → jeton → Go → résultats ; téléphone/émulateur à faire par Martial |
 | Enregistrement des résultats | terminée | `POST /api/v1/tests/{id}/results`, `is_simulated=false` |
 | Historique abonné | terminée | `GET /api/v1/tests`, isolation testée |
-| Perte de paquets honnête | terminée | indicateur `non disponible`, valeur inventée refusée |
+| Perte de paquets honnête | terminée | indicateur `non disponible`, valeur inventée refusée, aucune déduction HTTP/TCP |
 | Compte rendu Phase 3 | terminée | [comptes-rendus/phase-3.md](comptes-rendus/phase-3.md) |
+| Variation du temps de réponse HTTP | terminée | renommage API, base, Flutter, dashboard et docs ; migration sans perte |
+| Collecte Wi-Fi facultative | terminée | RSSI, liaison, fréquence/bande, état ; SSID/BSSID jamais collectés |
+| Adresses dev et HTTPS production | terminée | README, docs/02, `10.0.2.2` / IP locale |
 
 Non testé sur cette machine d'agent : exécution réelle dans un émulateur Android ou sur un téléphone.
 
 ## Phase 4 — Diagnostic intelligent
 
-| Élément | État |
-| --- | --- |
-| Règles explicables | non commencée |
-| Hypothèses et confiance | non commencée |
-| Recommandations | non commencée |
-| Seuils configurables | non commencée |
+| Élément | État | Preuve |
+| --- | --- | --- |
+| Conception du moteur | en cours | [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md), en attente de validation Martial |
+| Règles explicables | non commencée | code du moteur volontairement non commencé |
+| Hypothèses et confiance | non commencée | |
+| Recommandations | non commencée | |
+| Seuils configurables | cadrée | seuils initiaux proposés dans docs/11, non officiels Moov |
+| Compte rendu de préparation | terminée | [comptes-rendus/phase-4-preparation.md](comptes-rendus/phase-4-preparation.md) |
 
 ## Phase 5 — Signalements
 

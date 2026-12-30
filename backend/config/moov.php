@@ -2,7 +2,7 @@
 
 return [
     'api_version' => 'v1',
-    'app_version' => env('APP_VERSION', '0.3.0'),
+    'app_version' => env('APP_VERSION', '0.3.1'),
     'measurement_base_url' => env('MEASUREMENT_BASE_URL', 'http://127.0.0.1:8085'),
     'measurement_public_base_url' => env('MEASUREMENT_PUBLIC_BASE_URL', env('MEASUREMENT_BASE_URL', 'http://127.0.0.1:8085')),
     'measurement_token_secret' => env('MEASUREMENT_TOKEN_SECRET', ''),

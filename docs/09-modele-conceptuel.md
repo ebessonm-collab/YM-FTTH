@@ -1,7 +1,7 @@
 # Modèle conceptuel de données — Moov Connect AI
 
-**Phase :** 3 — Serveur de mesure et collecte  
-**Statut :** les tables de session, serveur et mesures sont utilisées par l'API Phase 3. Le diagnostic, le signalement complet et les incidents restent dans les phases suivantes.
+**Phase :** préparation Phase 4  
+**Statut :** `network_measurements` stocke `http_response_time_variation_*` à la place de `jitter_*`. `wifi_measurements` stocke RSSI, vitesse de liaison, fréquence, bande, état de connexion, statut et provenance. SSID et BSSID ne sont pas persistés. Le diagnostic n'est pas encore écrit.
 
 ## 1. Principes
 

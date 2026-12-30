@@ -75,16 +75,18 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"upload_max_bytes":         min64(claims.MUB, s.cfg.UploadMaxBytes),
 		"transfer_max_seconds":     minInt(claims.MDS, s.cfg.TransferMaxSeconds),
 		"expires_at":               time.Unix(claims.EXP, 0).UTC().Format(time.RFC3339),
-		"jitter": map[string]any{
+		"http_response_time_variation": map[string]any{
 			"available": true,
-			"method":    "http_rtt_mean_absolute_consecutive_difference",
+			"method":    "http_response_time_mean_absolute_consecutive_difference",
 			"unit":      "ms",
-			"note":      "Jitter calculé à partir de la variation des RTT HTTP successifs, pas d'un flux ICMP.",
+			"label":     "variation du temps de réponse HTTP",
+			"note":      "Indicateur complémentaire issu de la variation des temps de réponse HTTP successifs. Ce n'est pas un jitter réseau au sens strict (ICMP/UDP).",
 		},
 		"packet_loss": map[string]any{
 			"available": false,
 			"reason":    "http_tcp_cannot_establish_packet_loss",
-			"note":      "HTTP/TCP retransmet les segments perdus. Une perte de paquets fiable n'est pas établie par ce protocole.",
+			"label":     "non disponible",
+			"note":      "HTTP/TCP retransmet les segments perdus. Une perte de paquets fiable n'est pas établie par ce protocole et ne doit pas être déduite des échanges HTTP/TCP.",
 		},
 		"disclaimer": "Mesure de bout en bout depuis le client vers le serveur du prototype. Ce n'est pas une mesure officielle de l'opérateur.",
 	})

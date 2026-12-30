@@ -59,7 +59,17 @@ Versions vérifiées pendant la Phase 1 sur l'environnement d'agent Linux, à co
 | Moteur Python | `http://127.0.0.1:8090` | Lorsque FastAPI sera nécessaire |
 | Mail local | journal Laravel ou Mailpit | Phase 2, réinitialisation du mot de passe |
 
-Sur l'émulateur Android, `127.0.0.1` désigne l'émulateur lui-même. L'application Flutter devra alors utiliser `10.0.2.2` pour joindre l'API (`8000`) et le serveur de mesure (`8085`) de la machine Windows. Sur un téléphone physique, il faudra l'adresse IP locale du PC. Martial lance le serveur de mesure depuis WSL2 Ubuntu avec Docker Compose.
+Sur l'émulateur Android, `127.0.0.1` désigne l'émulateur lui-même. L'application Flutter utilise `10.0.2.2` pour joindre l'API (`8000`) et le serveur de mesure (`8085`) de la machine Windows. Sur un téléphone physique, il faut l'adresse IP locale du PC. Martial lance le serveur de mesure depuis WSL2 Ubuntu avec Docker Compose.
+
+Décision confirmée par Martial après la Phase 3 :
+
+| Client | API Laravel | Serveur de mesure |
+| --- | --- | --- |
+| PC / navigateur | `http://127.0.0.1:8000` | `http://127.0.0.1:8085` |
+| Émulateur Android | `http://10.0.2.2:8000/api/v1` | `http://10.0.2.2:8085` |
+| Téléphone physique, même réseau | `http://IP_LOCALE_DU_PC:8000/api/v1` | `http://IP_LOCALE_DU_PC:8085` |
+
+En production, toutes ces URL passent en HTTPS. HTTP en clair reste limité au développement local. `MEASUREMENT_PUBLIC_BASE_URL` doit alors être l'URL HTTPS vue par le téléphone.
 
 ## 4. Fichiers d'environnement
 
@@ -155,7 +165,7 @@ Ces commandes préparent uniquement la base. Elles ne lancent pas encore Laravel
 
 L'hébergement de la démo n'est pas choisi. Contraintes déjà connues :
 
-- HTTPS obligatoire hors machine locale ;
+- HTTPS obligatoire hors machine locale, y compris pour l'API et le serveur de mesure ;
 - serveur de mesure joignable par les téléphones de démonstration ;
 - jeux de données fictifs, jamais présentés comme des observations Moov Africa ;
 - comptes de démonstration séparés ;
