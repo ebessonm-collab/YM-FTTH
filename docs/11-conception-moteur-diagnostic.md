@@ -1,6 +1,6 @@
 # Conception du moteur de diagnostic intelligent — Phase 4
 
-**Statut :** conception corrigée après relecture de Martial. En attente de validation finale. Aucun code du moteur n'est écrit.  
+**Statut :** conception validée par Martial sur le fond, avec les dernières corrections documentaires de relecture finale. Aucun code du moteur n'est écrit dans cette étape.  
 **Décision d'emplacement :** règles dans Laravel d'abord, conformément à la décision Phase 1.  
 **Références :** [dossier de lancement](00-dossier-de-lancement.md) document 5, [décisions post-Phase 3](05-ambiguites-et-risques.md), [contrats API](04-contrats-api.md).
 
@@ -111,7 +111,8 @@ Hors Wi-Fi, R3 ne s'applique pas : R4 peut s'appliquer.
 
 **R4 — Chemin Internet possible**  
 Si le serveur est `ok`, si le Wi-Fi est `correct` **ou** si le terminal n'est pas en Wi-Fi, et si au moins un débit est faible, alors hypothèse `degradation_probable_connexion`.  
-Le libellé reste « possible ». Un seul serveur ne permet pas le cas B du dossier.
+Le libellé reste « possible ». Un seul serveur ne permet pas le cas B du dossier.  
+Décision de Martial : un RSSI `correct` permet d'écarter plus facilement la piste Wi-Fi et d'émettre R4. Il n'ajoute **aucun** bonus de confiance à `degradation_probable_connexion`. Un bon signal Wi-Fi n'est pas une preuve positive d'un problème sur le chemin Internet. S4 et S12 restent à `0.35`.
 
 **R5 — Latence**  
 Si le serveur est `ok` et si la latence médiane dépasse `seuil_latence_elevee_ms`, alors hypothèse `latence_anormale`.  
@@ -134,7 +135,9 @@ Appliquer 2.3 séparément au descendant et au montant. Si un sens n'a pas de va
 - deux hypothèses de cause ont des confiances dont l'écart est `< 0.08` ;
 - la meilleure confiance de cause est `< 0.35`.
 
-Les causes encore étayées restent dans `hypotheses`. `resultat_insuffisant` n'y figure pas.
+À `0.35`, la conclusion peut être `conclusive` si aucune autre condition de R9 ne s'applique.  
+Les causes encore étayées restent dans `hypotheses`. `resultat_insuffisant` n'y figure pas.  
+Exemple S15 : l'hypothèse `latence_anormale` peut rester dans `hypotheses` avec une confiance de `0.45`, tandis que la conclusion globale reste `resultat_insuffisant` parce que les causes ne peuvent pas être départagées.
 
 **R10 — Serveur `degraded`**  
 Si l'état du serveur est `degraded`, l'hypothèse prioritaire est `anomalie_probable_serveur_mesure`.  
@@ -208,9 +211,10 @@ Une hypothèse n'est émise que si sa règle d'émission est entièrement vraie.
    - **G_historique** `+0.08` : au moins 3 tests récents de la même famille.
    - **G_qualite** `+0.05` : serveur `ok` et présence simultanée du descendant, du montant et de la latence.
 3. Malus :
-   - **M_wifi_absent** `-0.15` : uniquement pour `degradation_probable_connexion`, si le Wi-Fi est `inconnu` et que le terminal n'est pas hors Wi-Fi. Donnée absente, pas preuve négative. En pratique R4 n'émet déjà pas cette hypothèse dans ce cas.
    - **M_un_serveur** `-0.10` : uniquement pour `degradation_probable_connexion`, si un seul serveur a été utilisé.
    - **M_historique_contraire** `-0.08` : historique contradictoire.
+   - Aucun bonus n'est ajouté à `degradation_probable_connexion` pour un RSSI `correct`.
+   - `M_wifi_absent` n'existe pas : R4 n'émet pas d'hypothèse de chemin Internet lorsque le Wi-Fi est inconnu. Ce malus serait inatteignable.
 4. Borner dans `[0.10, 0.82]`.
 5. Si la meilleure cause a une confiance `< 0.35`, conclusion `resultat_insuffisant`. Une confiance égale à `0.35` reste utilisable.
 
@@ -220,7 +224,8 @@ Donnée absente ≠ preuve contraire :
 - RSSI intermédiaire : ni R2, ni classe `correct` ;
 - débit déclaré absent : seuil absolu pour ce sens seulement ;
 - historique absent : pas de bonus, pas de malus ;
-- hors Wi-Fi : pas de malus d'absence Wi-Fi.
+- hors Wi-Fi : le Wi-Fi est non applicable ;
+- RSSI `correct` : condition d'émission de R4, pas un bonus de confiance pour le chemin Internet.
 
 #### D. Confiance de `connexion_satisfaisante`
 
@@ -390,9 +395,10 @@ Les entrées ci-dessous sont complètes, pour que chaque confiance soit recalcul
 | S12 | `ok`, `declared_download_mbps=50`, montant déclaré absent, RSSI `-50`, desc. `10`, mont. `8`, latence `30` | `conclusive` | `degradation_probable_connexion` | `0.35` | Comparer seulement le descendant déclaré |
 | S13 | mêmes entrées que S3, plus 3 tests récents Wi-Fi faible | `conclusive` | `degradation_probable_wifi` | `0.65` | Même conseil Wi-Fi |
 | S14 | serveur `degraded`, health joignable, RSSI `-55`, desc. `3`, mont. `2`, latence `40` | `inconclusive` | `anomalie_probable_serveur_mesure` | `0.40` | Réessayer ; ne pas conclure sur la connexion |
-| S15 | `ok`, Wi-Fi inconnu, desc. `3`, mont. `2`, latence `120` | `inconclusive` | `resultat_insuffisant` | `0.45` | Relancer dans d'autres conditions |
+| S15 | `ok`, Wi-Fi inconnu, desc. `3`, mont. `2`, latence `120` | `inconclusive` | `resultat_insuffisant` | `0.45` | Relancer ; `hypotheses` conserve `latence_anormale` à `0.45` |
 
-S5 et S6 couvrent l'indisponibilité Wi-Fi. Aucun scénario n'attend « fibre coupée ». S10 n'attend jamais `perte_de_paquets`.
+S5 et S6 couvrent l'indisponibilité Wi-Fi. Aucun scénario n'attend « fibre coupée ». S10 n'attend jamais `perte_de_paquets`.  
+S4 et S12 restent à `0.35` : le RSSI correct n'ajoute pas de bonus au chemin Internet.
 
 ### 6.1. Détail du calcul
 
@@ -401,7 +407,7 @@ S5 et S6 couvrent l'indisponibilité Wi-Fi. Aucun scénario n'attend « fibre co
 | S1 | `0.70` | `+0.10` deux signaux d'invalidité | `0.80` | `0.80` | chemin A |
 | S2 | `0.20` | aucun | `0.20` | `0.20` | aucune hypothèse |
 | S3 | `0.40` | `+0.12` G_radio ; `+0.05` G_qualite | `0.57` | `0.57` | G_debit non recompté |
-| S4 | `0.40` | `+0.05` G_qualite ; `-0.10` M_un_serveur | `0.35` | `0.35` | `0.35` n'est pas `< 0.35` |
+| S4 | `0.40` | `+0.05` G_qualite ; `-0.10` M_un_serveur | `0.35` | `0.35` | pas de bonus RSSI correct ; `0.35` n'est pas `< 0.35` |
 | S5 | `0.20` | aucun | `0.20` | `0.20` | R3, R4 non émise |
 | S6 | `0.40` | `+0.05` test complet | `0.45` | `0.45` | hors Wi-Fi, pas de bonus RSSI |
 | S7 | `0.40` | `+0.05` G_qualite | `0.45` | `0.45` | variation `10` : pas de G_temps |
@@ -409,10 +415,25 @@ S5 et S6 couvrent l'indisponibilité Wi-Fi. Aucun scénario n'attend « fibre co
 | S9 | Wi-Fi `0.40` ; latence `0.40` | chacun `+0.05` | `0.45` / `0.45` | `0.45` | écart `0.00 < 0.08` |
 | S10 | `0.40` | `+0.12` RSSI correct ; `+0.05` test complet | `0.57` | `0.57` | perte non disponible |
 | S11 | `0.40` | `+0.12` RSSI correct ; `+0.05` test complet | `0.57` | `0.57` | desc. `8 >= 5` |
-| S12 | `0.40` | `+0.05` G_qualite ; `-0.10` M_un_serveur | `0.35` | `0.35` | desc. `10 < 25` ; mont. `8 >= 1` |
+| S12 | `0.40` | `+0.05` G_qualite ; `-0.10` M_un_serveur | `0.35` | `0.35` | pas de bonus RSSI correct ; desc. `10 < 25` ; mont. `8 >= 1` |
 | S13 | `0.40` | `+0.12` G_radio ; `+0.05` G_qualite ; `+0.08` G_historique | `0.65` | `0.65` | sous le plafond `0.82` |
 | S14 | `0.40` | aucun bonus serveur `ok` | `0.40` | `0.40` | réseau limité : `0.40 - 0.10 - 0.20 = 0.10` |
-| S15 | latence `0.40` | `+0.05` G_qualite | `0.45` | `0.45` | R9 : Wi-Fi inconnu et débit faible |
+| S15 | latence `0.40` | `+0.05` G_qualite | `0.45` | `0.45` | hypothèse latence conservée à `0.45` ; conclusion `resultat_insuffisant` |
+| F34 | confiance fournie `0.34` | R9 plancher | `0.34` | `0.34` | `< 0.35` → `resultat_insuffisant` |
+| F35 | confiance fournie `0.35` | aucune autre condition R9 | `0.35` | `0.35` | conclusive possible |
+| F36 | confiance fournie `0.36` | aucune autre condition R9 | `0.36` | `0.36` | conclusive |
+
+### 6.2. Tests de frontière du plancher `0.35`
+
+Ces scénarios portent uniquement sur la décision R9. Ils seront implémentés en tests unitaires avec le moteur. Les paliers actuels ne produisent pas `0.34` ni `0.36` ; le test unitaire fournit donc la confiance déjà calculée.
+
+| Id | Confiance de la meilleure cause | Autre condition R9 | `diagnostic_status` | `conclusion_code` |
+| --- | --- | --- | --- | --- |
+| F34 | `0.34` | aucune | `inconclusive` | `resultat_insuffisant` |
+| F35 | `0.35` | aucune | `conclusive` | conclusion de la cause |
+| F36 | `0.36` | aucune | `conclusive` | conclusion de la cause |
+
+Une confiance strictement inférieure à `0.35` entraîne `resultat_insuffisant`. À `0.35`, la conclusion peut être conclusive si aucune autre condition de R9 ne s'applique.
 
 ## 7. Emplacement du moteur
 
@@ -420,7 +441,7 @@ S5 et S6 couvrent l'indisponibilité Wi-Fi. Aucun scénario n'attend « fibre co
 
 **Plus tard :** Python pour statistiques, corrélation et prédiction. Le contrat JSON ci-dessus reste la sortie métier.
 
-Le moteur n'est pas codé tant que Martial n'a pas donné la validation finale de cette version.
+Le moteur n'est pas codé dans cette correction documentaire.
 
 ## 8. Tableau de cohérence interne
 
@@ -432,19 +453,20 @@ Le moteur n'est pas codé tant que Martial n'a pas donné la validation finale d
 | RSSI intermédiaire | 2.2, R2, R3 | pas de classe automatique | aucun scénario ne classe `-70` en faible ou correct | `rssi_class=intermediaire` |
 | Wi-Fi absent | R3 | donnée absente | S5, S15 | limitation, pas preuve contraire |
 | Débits déclarés | R8, 2.3 | comparaison par sens | S11, S12 | limitation si un sens manque |
-| `resultat_insuffisant` | R9 | `< 0.35` ou causes inséparables | S2, S5, S9, S15 | conclusion, jamais une hypothèse |
+| `resultat_insuffisant` | R9 | `< 0.35` ou causes inséparables | S2, S5, S9, S15, F34 | conclusion, jamais une hypothèse |
 | Variation HTTP | R6 | appoint `+0.04` seulement avec R5 | S8 | limitation, pas une cause |
-| Plafond / plancher | 4.2 | `[0.10, 0.82]`, plancher utile `0.35` | S4 et S12 à `0.35` | `confidence` exacte |
+| Plafond / plancher | 4.2 | `[0.10, 0.82]`, plancher utile `0.35` | S4, S12, F34, F35, F36 | `confidence` exacte |
+| RSSI correct et chemin Internet | R4 | aucun bonus | S4 et S12 à `0.35` | condition d'émission, pas une preuve positive |
+| S15 | R5 + R9 | latence `0.45` listée | conclusion `resultat_insuffisant` | `hypotheses` peut contenir `latence_anormale` |
 
-## 9. Décisions à faire valider par Martial
+## 9. Décisions de Martial après relecture finale
 
-1. Les quatre familles, avec serveur `unavailable` distinct de serveur `degraded`.
-2. La classification RSSI : faible, intermédiaire, correct.
-3. La comparaison séparée des débits déclarés descendant et montant.
-4. La formule définitive, le plafond `0.82` et le plancher `0.35`.
-5. Le JSON `diagnostic_status`, `conclusion_code`, `hypotheses`, `limitations`.
-6. Les 15 scénarios et leurs confiances recalculées.
-7. Laravel comme emplacement du moteur.
-8. L'autorisation de coder le moteur, seulement après cette validation finale.
+Validées :
 
-Tant que ces points ne sont pas validés, le moteur n'est pas implémenté. La PR #5 n'est pas fusionnée.
+1. Conception générale, quatre familles, états serveur, seuils Wi-Fi, comparaison des débits, contrat JSON.
+2. Pas de bonus de confiance pour un RSSI correct sur `degradation_probable_connexion`. S4 et S12 restent à `0.35`.
+3. Suppression de `M_wifi_absent`.
+4. Frontières `0.34` / `0.35` / `0.36`.
+5. S15 : hypothèse de latence conservée à `0.45`, conclusion `resultat_insuffisant`.
+
+Le moteur n'est pas implémenté dans cette correction documentaire.
