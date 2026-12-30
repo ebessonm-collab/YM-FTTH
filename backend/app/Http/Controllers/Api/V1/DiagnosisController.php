@@ -8,6 +8,7 @@ use App\Models\DiagnosisSetting;
 use App\Models\TestSession;
 use App\Modules\Diagnosis\DiagnosisRunner;
 use App\Modules\Diagnosis\DiagnosisSettings;
+use App\Modules\Diagnosis\DiagnosisSettingsValidator;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
 use App\Support\PermissionCatalog;
@@ -63,20 +64,22 @@ class DiagnosisController extends Controller
             return ApiResponse::error('forbidden', 'Accès interdit.', 403);
         }
 
-        $allowed = array_keys(DiagnosisSettings::defaults()->toArray());
         $validated = $request->validate([
             'thresholds' => ['required', 'array'],
         ]);
 
+        $result = (new DiagnosisSettingsValidator)->validate(
+            $validated['thresholds'],
+            DiagnosisSettings::fromConfig()->toArray(),
+        );
+        if (! $result['ok']) {
+            return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, $result['errors'] ?? []);
+        }
+
         foreach ($validated['thresholds'] as $key => $value) {
-            if (! in_array($key, $allowed, true)) {
-                return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
-                    'thresholds' => ['Paramètre inconnu : '.$key],
-                ]);
-            }
             DiagnosisSetting::query()->updateOrCreate(
                 ['key' => $key],
-                ['value' => (string) $value],
+                ['value' => (string) ($result['values'][$key] ?? $value)],
             );
         }
 
@@ -91,16 +94,22 @@ class DiagnosisController extends Controller
     {
         $user = $request->user();
         $canReadSelf = $user->hasPermission(PermissionCatalog::TESTS_READ_SELF);
-        $canReadAny = $user->hasPermission(PermissionCatalog::DIAGNOSIS_READ_ANY);
+        $canReadAll = $user->hasPermission(PermissionCatalog::DIAGNOSIS_READ_ALL);
+        $canReadZone = $user->hasPermission(PermissionCatalog::DIAGNOSIS_READ_ZONE);
 
-        if (! $canReadSelf && ! $canReadAny) {
+        if (! $canReadSelf && ! $canReadAll && ! $canReadZone) {
             return ApiResponse::error('forbidden', 'Accès interdit.', 403);
         }
 
         $query = TestSession::query()->with(['diagnosisRun.findings', 'diagnosisRun.recommendations', 'networkMeasurement', 'wifiMeasurement']);
 
-        if ($canReadAny) {
+        if ($canReadAll) {
             $session = $query->where('id', $id)->first();
+        } elseif ($canReadZone) {
+            $zoneId = $user->profile?->geographic_zone_id;
+            $session = $zoneId === null
+                ? null
+                : $query->where('id', $id)->where('geographic_zone_id', $zoneId)->first();
         } else {
             $session = $query->where('id', $id)->where('user_id', $user->id)->first();
         }

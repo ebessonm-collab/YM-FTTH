@@ -12,7 +12,9 @@ class PermissionCatalog
 
     public const TESTS_READ_SELF = 'tests.read.self';
 
-    public const DIAGNOSIS_READ_ANY = 'diagnosis.read.any';
+    public const DIAGNOSIS_READ_ZONE = 'diagnosis.read.zone';
+
+    public const DIAGNOSIS_READ_ALL = 'diagnosis.read.all';
 
     public const DIAGNOSIS_SETTINGS_MANAGE = 'diagnosis.settings.manage';
 
@@ -60,7 +62,8 @@ class PermissionCatalog
             self::PROFILE_UPDATE_SELF => 'Mettre à jour son profil',
             self::TESTS_CREATE_SELF => 'Créer ses sessions de test',
             self::TESTS_READ_SELF => 'Lire ses sessions de test',
-            self::DIAGNOSIS_READ_ANY => 'Lire les diagnostics autorisés',
+            self::DIAGNOSIS_READ_ZONE => 'Lire les diagnostics de son périmètre géographique',
+            self::DIAGNOSIS_READ_ALL => 'Lire les diagnostics de toutes les zones',
             self::DIAGNOSIS_SETTINGS_MANAGE => 'Gérer les paramètres de diagnostic',
             self::TEST_SERVERS_MANAGE => 'Gérer les serveurs de mesure',
             self::REPORTS_READ_SELF => 'Lire ses signalements',
@@ -109,7 +112,7 @@ class PermissionCatalog
                     self::REPORTS_READ_ANY,
                     self::REPORTS_QUALIFY,
                     self::INCIDENTS_READ,
-                    self::DIAGNOSIS_READ_ANY,
+                    self::DIAGNOSIS_READ_ZONE,
                 ],
             ],
             'analyst' => [
@@ -117,7 +120,7 @@ class PermissionCatalog
                 'permissions' => [
                     self::OPERATOR_ACCESS,
                     self::PROFILE_READ_SELF,
-                    self::DIAGNOSIS_READ_ANY,
+                    self::DIAGNOSIS_READ_ZONE,
                     self::ALERTS_READ,
                     self::ALERTS_CONFIRM,
                     self::ALERTS_REJECT,
@@ -135,7 +138,7 @@ class PermissionCatalog
                     self::INCIDENTS_READ,
                     self::INCIDENTS_CREATE_MANUAL,
                     self::INCIDENTS_ASSIGN,
-                    self::DIAGNOSIS_READ_ANY,
+                    self::DIAGNOSIS_READ_ZONE,
                 ],
             ],
             'administrator' => [

@@ -28,6 +28,7 @@ final class DiagnosisInput
         public readonly mixed $declaredDownloadMbps = null,
         public readonly mixed $declaredUploadMbps = null,
         public readonly array $recentFamilies = [],
+        public readonly bool $historyEligible = true,
         public readonly int $serversUsed = 1,
         public readonly ?string $downloadSource = 'prototype_measurement',
         public readonly ?string $uploadSource = 'prototype_measurement',
@@ -60,6 +61,7 @@ final class DiagnosisInput
             declaredDownloadMbps: $data['declared_download_mbps'] ?? null,
             declaredUploadMbps: $data['declared_upload_mbps'] ?? null,
             recentFamilies: array_values($data['recent_families'] ?? []),
+            historyEligible: (bool) ($data['history_eligible'] ?? true),
             serversUsed: (int) ($data['servers_used'] ?? 1),
         );
     }

@@ -365,6 +365,8 @@ class MeasurementSessionApiTest extends TestCase
                 'packet_loss_available' => false,
                 'packet_loss_unavailable_reason' => 'http_tcp_cannot_establish_packet_loss',
                 'server_response_quality' => 'ok',
+                'measurement_server_status' => 'ok',
+                'measurement_server_status_source' => 'go_measurement_server',
             ],
             'wifi' => [
                 'available' => false,

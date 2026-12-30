@@ -14,32 +14,19 @@ final class DiagnosisInputFactory
         $wifi = $session->wifiMeasurement;
         $profile = $session->user?->profile;
 
-        $quality = $measurement?->server_response_quality ?? 'ok';
-        $download = $measurement?->download_mbps;
-        $upload = $measurement?->upload_mbps;
+        $status = $this->recordedServerStatus($measurement?->measurement_server_status, $measurement?->measurement_server_status_source);
         $signals = [];
-
-        $transferAbsent = ($download !== null && (FixedPoint::hundredths($download) ?? 0) <= 0)
-            || ($upload !== null && (FixedPoint::hundredths($upload) ?? 0) <= 0);
-        if ($transferAbsent) {
-            $signals[] = 'transfert_absent';
+        if ($status === 'unavailable') {
+            $signals[] = 'serveur_injoignable';
         }
 
-        $serverStatus = 'ok';
-        if (in_array($quality, ['unavailable', 'error', 'failed', 'unreachable'], true) || $transferAbsent) {
-            $serverStatus = 'unavailable';
-            if (in_array($quality, ['unavailable', 'error', 'failed', 'unreachable'], true)) {
-                $signals[] = 'serveur_injoignable';
-            }
-        } elseif ($quality === 'degraded') {
-            $serverStatus = 'degraded';
-        }
+        $history = $this->eligibleHistory($session);
 
         return new DiagnosisInput(
-            serverStatus: $serverStatus,
+            serverStatus: $status,
             invalidSignals: $signals,
-            downloadMbps: $download,
-            uploadMbps: $upload,
+            downloadMbps: $measurement?->download_mbps,
+            uploadMbps: $measurement?->upload_mbps,
             rttMs: $measurement?->rtt_ms,
             httpVariationMs: $measurement?->http_response_time_variation_available ? $measurement->http_response_time_variation_ms : null,
             httpVariationAvailable: (bool) ($measurement?->http_response_time_variation_available),
@@ -54,7 +41,8 @@ final class DiagnosisInputFactory
             bandGhz: $wifi?->band_status === 'available' ? $wifi->band_ghz : null,
             declaredDownloadMbps: $profile?->declared_download_mbps,
             declaredUploadMbps: $profile?->declared_upload_mbps,
-            recentFamilies: $this->recentFamilies($session),
+            recentFamilies: $history['families'],
+            historyEligible: $history['eligible'],
             serversUsed: 1,
             downloadSource: $measurement?->source,
             uploadSource: $measurement?->source,
@@ -63,38 +51,64 @@ final class DiagnosisInputFactory
         );
     }
 
-    /**
-     * @return list<string>
-     */
-    private function recentFamilies(TestSession $session): array
+    public function recordedServerStatus(?string $status, ?string $source): string
     {
+        $allowed = ['ok', 'degraded', 'unavailable', 'unknown'];
+        if ($source !== 'go_measurement_server' || ! is_string($status) || ! in_array($status, $allowed, true)) {
+            return 'unknown';
+        }
+
+        return $status;
+    }
+
+    /**
+     * @return array{eligible: bool, families: list<string>}
+     */
+    private function eligibleHistory(TestSession $session): array
+    {
+        if ($session->device_id === null || $session->test_server_id === null) {
+            return ['eligible' => false, 'families' => []];
+        }
+
         $runs = DiagnosisRun::query()
-            ->whereHas('session', fn ($query) => $query->where('user_id', $session->user_id))
+            ->with('session')
+            ->whereHas('session', function ($query) use ($session): void {
+                $query->where('user_id', $session->user_id)
+                    ->where('device_id', $session->device_id)
+                    ->where('test_server_id', $session->test_server_id)
+                    ->where('status', 'completed');
+            })
             ->where('test_session_id', '!=', $session->id)
+            ->where('created_at', '>=', now()->subDay())
             ->orderByDesc('created_at')
-            ->limit(10)
+            ->limit(3)
             ->get();
+
+        if ($runs->count() < 3) {
+            return ['eligible' => false, 'families' => []];
+        }
 
         $families = [];
         foreach ($runs as $run) {
-            $family = $this->familyFromRun($run);
-            if ($family !== null) {
-                $families[] = $family;
+            if ($run->diagnostic_status !== 'conclusive') {
+                return ['eligible' => false, 'families' => []];
             }
+            if (in_array($run->measurement_server_status, ['unavailable', 'unknown'], true)) {
+                return ['eligible' => false, 'families' => []];
+            }
+            $family = $this->familyFromRun($run);
+            if ($family === null) {
+                return ['eligible' => false, 'families' => []];
+            }
+            $families[] = $family;
         }
 
-        return $families;
+        return ['eligible' => true, 'families' => $families];
     }
 
     private function familyFromRun(DiagnosisRun $run): ?string
     {
-        $code = $run->conclusion_code;
-        if ($code === 'resultat_insuffisant') {
-            $payload = $run->payload ?? [];
-            $code = $payload['hypotheses'][0]['code'] ?? $code;
-        }
-
-        return match ($code) {
+        return match ($run->conclusion_code) {
             'degradation_probable_wifi' => 'wifi',
             'degradation_probable_connexion' => 'connexion',
             'latence_anormale' => 'latence',

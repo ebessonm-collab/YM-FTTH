@@ -85,8 +85,10 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Règles explicables | terminée | module Laravel `Diagnosis`, R1 à R10, tests unitaires S1–S15 |
 | Hypothèses et confiance | terminée | formule docs/11, plancher `0.35`, frontières F34/F35/F36 |
 | Recommandations | terminée | persistées dans `recommendations`, affichées mobile et dashboard |
-| Seuils configurables | terminée | `config/diagnosis.php` et table `diagnosis_settings` |
-| API diagnostic | terminée | `GET /api/v1/tests/{id}/diagnosis`, isolation et rôles testés |
+| Seuils configurables | terminée | validation numérique, bornes et cohérence testées |
+| API diagnostic | terminée | isolation abonné et interzones, rôle global `diagnosis.read.all` |
+| État serveur explicite Go | terminée | `measurement_server_status` produit par Go, `unknown` si absent |
+| Historique R7 précisé | terminée | malus seulement si 3 diagnostics concluants, même appareil, même serveur, < 24 h |
 | Compte rendu de préparation | terminée | [comptes-rendus/phase-4-preparation.md](comptes-rendus/phase-4-preparation.md) |
 | Compte rendu Phase 4 | terminée | [comptes-rendus/phase-4.md](comptes-rendus/phase-4.md) |
 

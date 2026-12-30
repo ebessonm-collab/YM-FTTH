@@ -17,7 +17,9 @@ const diagnosisLoading = ref(false)
 const diagnosisError = ref('')
 const diagnosis = ref<DiagnosisData | null>(null)
 const canReadDiagnosis = Boolean(
-  user?.permissions.includes('diagnosis.read.any') || user?.roles.includes('administrator'),
+  user?.permissions.includes('diagnosis.read.zone') ||
+  user?.permissions.includes('diagnosis.read.all') ||
+  user?.roles.includes('administrator'),
 )
 
 async function loadHealth(): Promise<void> {

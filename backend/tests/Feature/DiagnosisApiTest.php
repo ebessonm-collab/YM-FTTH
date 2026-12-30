@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\DiagnosisFinding;
 use App\Models\DiagnosisRun;
+use App\Models\GeographicZone;
 use App\Models\Recommendation;
 use App\Models\TestServer;
+use App\Models\TestSession;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Modules\Diagnosis\DiagnosisRunner;
@@ -53,13 +55,13 @@ class DiagnosisApiTest extends TestCase
             ->assertJsonPath('data.diagnosis.conclusion_code', 'degradation_probable_wifi')
             ->assertJsonPath('data.diagnosis.confidence', 0.57)
             ->assertJsonPath('data.diagnosis.engine_version', '4.0.0')
-            ->assertJsonPath('data.diagnosis.ruleset_version', '2026-12-30-r2');
+            ->assertJsonPath('data.diagnosis.ruleset_version', '2026-12-30-r3');
 
         $this->assertDatabaseHas('diagnosis_runs', [
             'test_session_id' => $created->json('data.id'),
             'conclusion_code' => 'degradation_probable_wifi',
             'engine_version' => '4.0.0',
-            'ruleset_version' => '2026-12-30-r2',
+            'ruleset_version' => '2026-12-30-r3',
         ]);
         $this->assertSame(1, DiagnosisFinding::query()->count());
         $this->assertSame(1, Recommendation::query()->count());
@@ -94,13 +96,24 @@ class DiagnosisApiTest extends TestCase
         Sanctum::actingAs($owner);
         $sessionId = $this->completeSession($owner);
 
-        foreach (['support_agent', 'analyst', 'supervisor', 'administrator'] as $role) {
+        $zone = $this->zone('ZONE-TEST-NORD');
+        $owner->profile()->update(['geographic_zone_id' => $zone->id]);
+        TestSession::query()->where('id', $sessionId)->update(['geographic_zone_id' => $zone->id]);
+
+        foreach (['support_agent', 'analyst', 'supervisor'] as $role) {
             $operator = User::factory()->withRole($role)->create();
+            $operator->profile()->update(['geographic_zone_id' => $zone->id]);
             Sanctum::actingAs($operator);
             $this->getJson("/api/v1/tests/{$sessionId}/diagnosis")
                 ->assertOk()
                 ->assertJsonPath('data.test_session_id', $sessionId);
         }
+
+        $admin = User::factory()->withRole('administrator')->create();
+        Sanctum::actingAs($admin);
+        $this->getJson("/api/v1/tests/{$sessionId}/diagnosis")
+            ->assertOk()
+            ->assertJsonPath('data.test_session_id', $sessionId);
     }
 
     public function test_user_without_permission_is_forbidden(): void
@@ -160,6 +173,95 @@ class DiagnosisApiTest extends TestCase
         $this->getJson('/api/v1/admin/diagnosis-settings')->assertForbidden();
     }
 
+    public function test_zone_operator_cannot_read_another_zone_diagnosis(): void
+    {
+        $north = $this->zone('ZONE-TEST-NORD');
+        $south = $this->zone('ZONE-TEST-SUD');
+        $owner = User::factory()->withRole('subscriber')->create();
+        $owner->profile()->update(['geographic_zone_id' => $south->id]);
+        Sanctum::actingAs($owner);
+        $sessionId = $this->completeSession($owner);
+        TestSession::query()->where('id', $sessionId)->update(['geographic_zone_id' => $south->id]);
+
+        $analyst = User::factory()->withRole('analyst')->create();
+        $analyst->profile()->update(['geographic_zone_id' => $north->id]);
+        Sanctum::actingAs($analyst);
+        $this->getJson("/api/v1/tests/{$sessionId}/diagnosis")
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'not_found');
+
+        $admin = User::factory()->withRole('administrator')->create();
+        Sanctum::actingAs($admin);
+        $this->getJson("/api/v1/tests/{$sessionId}/diagnosis")->assertOk();
+    }
+
+    public function test_missing_go_server_status_is_unknown_and_blocks_healthy_conclusion(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        unset($payload['network']['measurement_server_status'], $payload['network']['measurement_server_status_source']);
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.measurement.measurement_server_status', 'unknown')
+            ->assertJsonPath('data.diagnosis.conclusion_code', 'resultat_insuffisant')
+            ->assertJsonPath('data.diagnosis.measurement_server_status', 'unknown');
+    }
+
+    public function test_zero_transfer_alone_does_not_mark_server_unavailable(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        Sanctum::actingAs($user);
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['network']['download_mbps'] = 0;
+        $payload['network']['upload_mbps'] = 0;
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.measurement.measurement_server_status', 'ok')
+            ->assertJsonPath('data.diagnosis.measurement_server_status', 'ok');
+
+        $this->assertNotSame(
+            'test_invalide_ou_serveur_indisponible',
+            DiagnosisRun::query()->where('test_session_id', $created->json('data.id'))->value('conclusion_code'),
+        );
+    }
+
+    public function test_settings_reject_invalid_and_incoherent_thresholds(): void
+    {
+        $admin = User::factory()->withRole('administrator')->create();
+        Sanctum::actingAs($admin);
+
+        $this->putJson('/api/v1/admin/diagnosis-settings', [
+            'thresholds' => ['seuil_latence_elevee_ms' => 'abc'],
+        ])->assertStatus(422);
+
+        $this->putJson('/api/v1/admin/diagnosis-settings', [
+            'thresholds' => ['seuil_latence_elevee_ms' => '-10'],
+        ])->assertStatus(422);
+
+        $this->putJson('/api/v1/admin/diagnosis-settings', [
+            'thresholds' => ['seuil_latence_elevee_ms' => '9000'],
+        ])->assertStatus(422);
+
+        $this->putJson('/api/v1/admin/diagnosis-settings', [
+            'thresholds' => [
+                'seuil_rssi_faible_dbm' => -60,
+                'seuil_rssi_confort_dbm' => -67,
+            ],
+        ])->assertStatus(422);
+
+        $this->putJson('/api/v1/admin/diagnosis-settings', [
+            'thresholds' => [
+                'plancher_confiance' => '0.40',
+                'plancher_confiance_utile' => '0.35',
+            ],
+        ])->assertStatus(422);
+    }
+
     private function completeSession(User $user): string
     {
         Sanctum::actingAs($user);
@@ -172,6 +274,14 @@ class DiagnosisApiTest extends TestCase
         $this->assertNotNull(DiagnosisRun::query()->where('test_session_id', $created->json('data.id'))->first());
 
         return $created->json('data.id');
+    }
+
+    private function zone(string $code): GeographicZone
+    {
+        return GeographicZone::query()->firstOrCreate(
+            ['code' => $code],
+            ['name' => $code, 'is_simulated' => true],
+        );
     }
 
     private function grantMeasurementsConsent(User $user): void
@@ -202,6 +312,8 @@ class DiagnosisApiTest extends TestCase
                 'packet_loss_available' => false,
                 'packet_loss_unavailable_reason' => 'http_tcp_cannot_establish_packet_loss',
                 'server_response_quality' => 'ok',
+                'measurement_server_status' => 'ok',
+                'measurement_server_status_source' => 'go_measurement_server',
             ],
             'wifi' => [
                 'available' => false,

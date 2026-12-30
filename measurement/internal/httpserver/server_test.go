@@ -71,6 +71,9 @@ func TestHealthIsPublic(t *testing.T) {
 	if payload["status"] != "ok" {
 		t.Fatalf("payload %#v", payload)
 	}
+	if payload["measurement_server_status"] != "ok" {
+		t.Fatalf("missing explicit measurement_server_status: %#v", payload)
+	}
 }
 
 func TestProtectedRoutesRejectMissingToken(t *testing.T) {
@@ -128,6 +131,9 @@ func TestDownloadAndUploadTransfers(t *testing.T) {
 	if rec.Body.Len() != 4096 {
 		t.Fatalf("download bytes %d", rec.Body.Len())
 	}
+	if rec.Header().Get("X-Measurement-Server-Status") != "ok" {
+		t.Fatalf("download missing explicit server status")
+	}
 
 	body := bytes.Repeat([]byte("a"), 2048)
 	req = httptest.NewRequest(http.MethodPost, "/upload", bytes.NewReader(body))
@@ -143,6 +149,32 @@ func TestDownloadAndUploadTransfers(t *testing.T) {
 	}
 	if int(payload["bytes_received"].(float64)) != 2048 {
 		t.Fatalf("upload payload %#v", payload)
+	}
+	if payload["measurement_server_status"] != "ok" {
+		t.Fatalf("upload missing explicit server status: %#v", payload)
+	}
+}
+
+func TestConfigAndPingExposeExplicitServerStatus(t *testing.T) {
+	cfg := testConfig()
+	srv := New(cfg)
+	raw := issueToken(t, cfg, nil)
+
+	for _, path := range []string{"/config", "/ping"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+raw)
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status %d", path, rec.Code)
+		}
+		var payload map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload["measurement_server_status"] != "ok" {
+			t.Fatalf("%s missing explicit server status: %#v", path, payload)
+		}
 	}
 }
 

@@ -470,3 +470,35 @@ Validées :
 5. S15 : hypothèse de latence conservée à `0.45`, conclusion `resultat_insuffisant`.
 
 Le moteur n'est pas implémenté dans cette correction documentaire.
+
+## 10. Addendum du 30 décembre 2026 — relecture de la PR #6
+
+Martial a validé l'orientation du moteur, puis demandé les précisions suivantes. Elles s'appliquent à l'implémentation. Le corps des sections 1 à 9 reste la conception d'origine ; cet addendum prévaut en cas d'écart.
+
+### 10.1. Historique contradictoire R7
+
+Le malus `-0.08` n'est appliqué que si les trois diagnostics précédents sont tous :
+
+- valides ;
+- concluants ;
+- réalisés sur le même appareil ;
+- associés au même serveur de mesure ;
+- datés de moins de 24 heures.
+
+Si l'une de ces conditions manque, aucun malus historique n'est appliqué. Un historique absent n'est toujours pas une contradiction.
+
+### 10.2. État du serveur
+
+`unavailable` n'est jamais déduit du seul fait qu'un transfert est nul.
+
+L'état vient d'une information explicite produite par le serveur Go pendant la mesure (`measurement_server_status`) et enregistrée avec la session, avec la provenance `go_measurement_server`.
+
+États retenus : `ok`, `degraded`, `unavailable`, `unknown`.
+
+Si l'information est absente ou ambiguë, l'état est `unknown`. Aucune conclusion qui dépendrait d'un serveur supposé sain n'est alors produite : le résultat est `resultat_insuffisant`.
+
+Laravel ne réinterroge pas Go au moment du diagnostic.
+
+### 10.3. Versions
+
+`ruleset_version` passe à `2026-12-30-r3` pour enregistrer ces précisions.

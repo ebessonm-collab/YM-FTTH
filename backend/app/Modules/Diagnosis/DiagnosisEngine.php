@@ -17,8 +17,26 @@ final class DiagnosisEngine
         $limitations = $this->baseLimitations($input, $wifi, $download, $upload, $variationHigh);
         $observed = $this->observedValues($input, $wifi);
 
-        if ($input->serverStatus === 'unavailable' || $this->transferAbsent($input)) {
+        if ($input->serverStatus === 'unavailable') {
             return $this->invalidResult($input, $limitations, $observed);
+        }
+
+        if ($input->serverStatus === 'unknown' || ! in_array($input->serverStatus, ['ok', 'degraded', 'unavailable'], true)) {
+            $limitations[] = $this->limitation(
+                'etat_serveur_inconnu',
+                'L\'état du serveur de mesure est absent ou ambigu. Aucune conclusion n\'est tirée comme si le serveur était sain.',
+                'measurement_server_status',
+            );
+
+            return $this->result(
+                status: 'inconclusive',
+                code: 'resultat_insuffisant',
+                confidence: 20,
+                serverStatus: 'unknown',
+                hypotheses: [],
+                limitations: $limitations,
+                observed: $observed,
+            );
         }
 
         if (! $complete) {
@@ -141,9 +159,6 @@ final class DiagnosisEngine
     private function invalidResult(DiagnosisInput $input, array $limitations, array $observed): DiagnosisResult
     {
         $signals = $input->invalidSignals;
-        if ($this->transferAbsent($input) && ! in_array('transfert_absent', $signals, true)) {
-            $signals[] = 'transfert_absent';
-        }
         if ($input->serverStatus === 'unavailable' && ! in_array('serveur_injoignable', $signals, true) && $signals === []) {
             $signals[] = 'serveur_injoignable';
         }
@@ -481,23 +496,20 @@ final class DiagnosisEngine
             $confidence += 5;
         }
 
-        $history = $this->historyAdjustment($family, $input->recentFamilies);
+        $history = $this->historyAdjustment($family, $input);
         $confidence += $history;
 
         return $confidence;
     }
 
-    /**
-     * @param  list<string>  $recentFamilies
-     */
-    private function historyAdjustment(string $family, array $recentFamilies): int
+    private function historyAdjustment(string $family, DiagnosisInput $input): int
     {
         $needed = $this->settings->int('historique_min_tests');
-        if (count($recentFamilies) < $needed) {
+        if (! $input->historyEligible || count($input->recentFamilies) < $needed) {
             return 0;
         }
 
-        $window = array_slice($recentFamilies, 0, $needed);
+        $window = array_slice($input->recentFamilies, 0, $needed);
         $same = count(array_filter($window, fn (string $item) => $item === $family));
         if ($same >= $needed) {
             return 8;
@@ -567,15 +579,6 @@ final class DiagnosisEngine
     private function hasMinimalMeasurements(DiagnosisInput $input): bool
     {
         return $input->downloadMbps !== null && $input->uploadMbps !== null && $input->rttMs !== null;
-    }
-
-    private function transferAbsent(DiagnosisInput $input): bool
-    {
-        $download = FixedPoint::hundredths($input->downloadMbps);
-        $upload = FixedPoint::hundredths($input->uploadMbps);
-
-        return ($input->downloadMbps !== null && $download !== null && $download <= 0)
-            || ($input->uploadMbps !== null && $upload !== null && $upload <= 0);
     }
 
     /**

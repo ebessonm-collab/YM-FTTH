@@ -36,6 +36,8 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="DEMO_MODE" value="true"/>
         <env name="APP_VERSION" value="0.4.0"/>
+        <env name="DIAGNOSIS_ENGINE_VERSION" value="4.0.0"/>
+        <env name="DIAGNOSIS_RULESET_VERSION" value="2026-12-30-r3"/>
         <env name="MEASUREMENT_BASE_URL" value="http://127.0.0.1:8085"/>
         <env name="MEASUREMENT_TOKEN_SECRET" value="phpunit-measurement-secret-local-only"/>
         <env name="MEASUREMENT_TOKEN_TTL_MINUTES" value="15"/>

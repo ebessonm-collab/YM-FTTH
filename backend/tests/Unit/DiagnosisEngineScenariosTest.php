@@ -179,7 +179,7 @@ class DiagnosisEngineScenariosTest extends TestCase
         return [
             'S1' => [
                 'server_status' => 'unavailable',
-                'invalid_signals' => ['serveur_injoignable', 'transfert_absent'],
+                'invalid_signals' => ['serveur_injoignable', 'health_en_echec'],
                 'download_mbps' => 0,
                 'upload_mbps' => 0,
             ],

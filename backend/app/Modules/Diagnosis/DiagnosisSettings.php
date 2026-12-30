@@ -36,7 +36,7 @@ final class DiagnosisSettings
                 'ecart_hypotheses_inseparables' => '0.08',
             ],
             engineVersion: '4.0.0',
-            rulesetVersion: '2026-12-30-r2',
+            rulesetVersion: '2026-12-30-r3',
             disclaimer: 'Mesure de bout en bout depuis le téléphone vers le serveur du prototype. Hypothèses, pas une confirmation de panne. Ce n\'est pas une mesure officielle de Moov Africa. Une coupure physique de fibre ne peut pas être affirmée sans donnée opérateur.',
         );
     }

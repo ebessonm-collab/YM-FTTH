@@ -221,7 +221,9 @@ Encore ouvertes, à trancher avant le code du moteur Phase 4 ou plus tard :
 
 Encore ouvertes après l'implémentation Phase 4, à faire valider par Martial avant la Phase 5 :
 
-23. **Historique contradictoire (R7)** : `docs/11` dit qu'un historique contradictoire retire `0.08`, sans définir le critère. Implémentation retenue : malus seulement si les 3 derniers diagnostics portent une autre famille de cause (`wifi`, `connexion` ou `latence`). Un historique absent n'applique ni bonus ni malus.
-24. **Serveur `degraded` et hypothèses réseau** : R2 et R4 exigent un serveur `ok`, mais S14 calcule une confiance réseau limitée. Implémentation : sur serveur `degraded`, les hypothèses réseau sont encore calculées avec les mêmes indicateurs, sans bonus `G_qualite`, puis reçoivent `-0.20`. Elles ne deviennent pas la conclusion.
-25. **État serveur au moment du diagnostic** : Laravel n'interroge pas `GET /health` du serveur Go après coup. L'état vient de `server_response_quality` et d'un transfert descendant ou montant nul.
-26. **Retour `POST /tests/{id}/feedback`** : toujours non implémenté.
+23. **Historique contradictoire (R7)** : **validé par Martial le 30 décembre 2026.** Malus `-0.08` uniquement si les trois diagnostics précédents sont valides, concluants, même appareil, même serveur, moins de 24 heures. Sinon aucun malus.
+24. **Serveur `degraded` et hypothèses réseau** : **validé par Martial.** Hypothèses réseau encore calculées, sans `G_qualite`, puis `-0.20`, sans devenir la conclusion.
+25. **État serveur** : **validé par Martial.** Ne pas réinterroger Go au diagnostic. L'état vient de `measurement_server_status` produit par Go pendant la mesure. Un transfert nul ne suffit pas à `unavailable`. Absent ou ambigu → `unknown`, sans conclusion de serveur sain.
+26. **Retour `POST /tests/{id}/feedback`** : reporté à la Phase 5, **validé par Martial.**
+27. **Liste opérateur des tests** : reportée à la Phase 5, **validé par Martial.**
+28. **Isolation géographique des diagnostics** : analyste, superviseur et support limités à leur zone. Seul `diagnosis.read.all` voit toutes les zones.

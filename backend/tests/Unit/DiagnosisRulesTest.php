@@ -198,6 +198,57 @@ class DiagnosisRulesTest extends TestCase
         $this->assertSame('inconclusive', $this->engine->decideFromComputedConfidence(34, false, 'latence_anormale')['diagnostic_status']);
     }
 
+    public function test_unknown_server_status_blocks_healthy_conclusion(): void
+    {
+        $result = $this->engine->diagnose(DiagnosisInput::fromArray([
+            'server_status' => 'unknown',
+            'download_mbps' => 40,
+            'upload_mbps' => 10,
+            'rtt_ms' => 20,
+            'connection_state' => 'connected',
+            'rssi_dbm' => -55,
+            'rssi_status' => 'available',
+        ]));
+        $this->assertSame('resultat_insuffisant', $result->conclusionCode);
+        $this->assertSame('unknown', $result->measurementServerStatus);
+        $this->assertContains('etat_serveur_inconnu', array_column($result->limitations, 'code'));
+    }
+
+    public function test_zero_transfer_with_explicit_ok_is_not_r1(): void
+    {
+        $result = $this->engine->diagnose(DiagnosisInput::fromArray([
+            'server_status' => 'ok',
+            'download_mbps' => 0,
+            'upload_mbps' => 0,
+            'rtt_ms' => 20,
+            'connection_state' => 'not_connected',
+            'collection_status' => 'not_connected_to_wifi',
+        ]));
+        $this->assertNotSame('test_invalide_ou_serveur_indisponible', $result->conclusionCode);
+    }
+
+    public function test_r7_malus_requires_eligible_history(): void
+    {
+        $base = [
+            'server_status' => 'ok',
+            'connection_state' => 'connected',
+            'rssi_dbm' => -82,
+            'rssi_status' => 'available',
+            'link_speed_mbps' => 12,
+            'link_speed_status' => 'available',
+            'download_mbps' => 2.8,
+            'upload_mbps' => 1.5,
+            'rtt_ms' => 40,
+            'recent_families' => ['connexion', 'connexion', 'connexion'],
+        ];
+
+        $eligible = $this->engine->diagnose(DiagnosisInput::fromArray($base + ['history_eligible' => true]));
+        $this->assertSame('0.49', FixedPoint::fromHundredths($eligible->confidenceHundredths));
+
+        $ineligible = $this->engine->diagnose(DiagnosisInput::fromArray($base + ['history_eligible' => false]));
+        $this->assertSame('0.57', FixedPoint::fromHundredths($ineligible->confidenceHundredths));
+    }
+
     public function test_r10_degraded_does_not_enter_r1(): void
     {
         $result = $this->engine->diagnose(DiagnosisInput::fromArray([

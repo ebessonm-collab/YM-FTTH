@@ -238,26 +238,37 @@ void main() {
             headers: {'content-type': 'application/json'},
           );
         }
+        if (request.url.path.endsWith('/health') && request.url.port == 8085) {
+          return http.Response(
+            '{"status":"ok","measurement_server_status":"ok"}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (request.url.path.endsWith('/config')) {
           return http.Response(
-            '{"ping_samples_recommended":2,"download_max_bytes":16,"upload_max_bytes":16}',
+            '{"ping_samples_recommended":2,"download_max_bytes":16,"upload_max_bytes":16,"measurement_server_status":"ok"}',
             200,
             headers: {'content-type': 'application/json'},
           );
         }
         if (request.url.path.contains('/ping')) {
           return http.Response(
-            '{"seq":"1"}',
+            '{"seq":"1","measurement_server_status":"ok"}',
             200,
             headers: {'content-type': 'application/json'},
           );
         }
         if (request.url.path.contains('/download')) {
-          return http.Response('abcdefghijklmnop', 200);
+          return http.Response(
+            'abcdefghijklmnop',
+            200,
+            headers: {'x-measurement-server-status': 'ok'},
+          );
         }
         if (request.url.path.endsWith('/upload')) {
           return http.Response(
-            '{"bytes_received":16}',
+            '{"bytes_received":16,"measurement_server_status":"ok"}',
             200,
             headers: {'content-type': 'application/json'},
           );
@@ -297,6 +308,11 @@ void main() {
       expect(posted, isNotNull);
       expect(posted!['wifi']['ssid_collected'], isFalse);
       expect((posted!['wifi'] as Map).containsKey('ssid'), isFalse);
+      expect(posted!['network']['measurement_server_status'], 'ok');
+      expect(
+        posted!['network']['measurement_server_status_source'],
+        'go_measurement_server',
+      );
       expect(posted!['network']['packet_loss_available'], isFalse);
       expect(posted!['network']['packet_loss_pct'], isNull);
       expect(posted!['network'].containsKey('jitter_ms'), isFalse);

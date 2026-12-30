@@ -257,7 +257,9 @@ Les valeurs ci-dessus sont un exemple de contrat. Ce ne sont pas des mesures Moo
 
 ## 5. Diagnostic
 
-`GET /tests/{id}/diagnosis` est protégé par Sanctum. L'abonné ne lit que ses sessions ; un autre abonné reçoit `404`. Les rôles support, analyste, superviseur et administrateur peuvent consulter un diagnostic en lecture seule. Un compte sans permission reçoit `403`. Un appel anonyme reçoit `401`.
+`GET /tests/{id}/diagnosis` est protégé par Sanctum. L'abonné ne lit que ses sessions ; un autre abonné reçoit `404`. Support, analyste et superviseur ne lisent que les diagnostics de leur zone de profil. Un opérateur de zone A qui demande une session de zone B reçoit `404`. Seul un rôle global explicitement autorisé (`diagnosis.read.all`, administrateur) voit toutes les zones. Un compte sans permission reçoit `403`. Un appel anonyme reçoit `401`.
+
+Les résultats de mesure doivent transmettre `measurement_server_status` produit par le serveur Go, avec `measurement_server_status_source=go_measurement_server`. Une valeur absente ou ambiguë est enregistrée `unknown`. Un transfert nul ne suffit pas à déclarer le serveur `unavailable`.
 
 Le diagnostic est déclenché après l'enregistrement des résultats. Si le moteur échoue, la mesure reste enregistrée.
 
