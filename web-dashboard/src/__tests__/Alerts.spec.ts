@@ -139,6 +139,8 @@ const realDetailPayload = {
         report_signal_count: 0,
         config_version: '2026-12-30-c1',
         engine_version: '6.0.0',
+        window_started_at: '2026-12-30T09:45:00+00:00',
+        window_ended_at: '2026-12-30T10:00:00+00:00',
         zone_limit: 'zone_declaree_profil',
       },
     },
@@ -356,12 +358,18 @@ describe('Dashboard alertes', () => {
     expect(wrapper.get('[data-testid="simulation-banner"]').text()).toContain(
       'Simulation — données fictives',
     )
-    expect(wrapper.text()).toContain('Zone déclarée dans le profil')
+    expect(wrapper.text()).toContain(
+      'Zone déclarée dans le profil, copiée par le serveur. Ce n\'est pas une position certifiée.',
+    )
+    expect(wrapper.text()).not.toContain(
+      'Zone déclarée dans le profil — Zone déclarée dans le profil',
+    )
     expect(wrapper.text()).toContain('Abonnés évalués : 12')
     expect(wrapper.text()).toContain('Abonnés en anomalie : 6')
     expect(wrapper.text()).toContain('Proportion anormale : 50 %')
     expect(wrapper.text()).toContain('Épisode ouvert')
     expect(wrapper.text()).toContain('Anomalie persistante')
+    expect(wrapper.text()).not.toContain('À qualifier → À qualifier')
     expect(wrapper.text()).toContain('observation positive')
     expect(wrapper.text()).toContain(formatAbidjanDate('2026-12-30T10:05:00+00:00'))
     expect(wrapper.text()).not.toContain('Afi Demo')
@@ -589,5 +597,202 @@ describe('Dashboard alertes', () => {
     expect(formatAbidjanDate(null)).toBe('non disponible')
     expect(formatAbidjanDate('pas-une-date')).toBe('date invalide')
     expect(formatAbidjanDate('2026-12-30T10:05:00+00:00')).toContain("heure d'Abidjan (UTC)")
+  })
+
+  it('sélectionne la preuve de l’observation la plus récente parmi plusieurs preuves', async () => {
+    await loginAs('analyst')
+    const olderEvidence = {
+      id: 'ev-old',
+      evidence_type: 'agregat_zone',
+      payload: {
+        sample_size: 10,
+        distinct_subscribers: 4,
+        abnormal_ratio: 0.4,
+        technical_signal_count: 3,
+        report_signal_count: 1,
+        config_version: '2026-12-30-c1',
+        engine_version: '6.0.0',
+        window_started_at: '2026-12-30T09:45:00+00:00',
+        window_ended_at: '2026-12-30T10:00:00+00:00',
+        zone_limit: 'zone_declaree_profil',
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: {
+            ...detailPayload,
+            evidence: [olderEvidence, detailPayload.evidence[0]],
+          },
+          meta: { request_id: 'alert-evidence-latest', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Abonnés évalués : 12')
+    expect(wrapper.text()).toContain('Abonnés en anomalie : 6')
+    expect(wrapper.text()).toContain('Proportion anormale : 50 %')
+    expect(wrapper.text()).toContain('Signaux techniques : 4')
+    expect(wrapper.text()).not.toContain('Abonnés évalués : 10')
+    expect(wrapper.text()).not.toContain('Proportion anormale : 40 %')
+    expect(wrapper.text()).toContain('observation positive')
+    expect(detailPayload.observations).toHaveLength(2)
+  })
+
+  it('n’invente pas de preuve si la liste est vide', async () => {
+    await loginAs('analyst')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: { ...detailPayload, evidence: [] },
+          meta: { request_id: 'alert-evidence-empty', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Aucune preuve agrégée.')
+    expect(wrapper.text()).toContain('12 abonnés évalués')
+    expect(wrapper.text()).toContain('6 abonnés en anomalie')
+  })
+
+  it('n’utilise pas une preuve sans date exploitable', async () => {
+    await loginAs('analyst')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: {
+            ...detailPayload,
+            evidence: [
+              {
+                id: 'ev-undated',
+                evidence_type: 'agregat_zone',
+                payload: {
+                  sample_size: 99,
+                  distinct_subscribers: 40,
+                  abnormal_ratio: 0.9,
+                },
+              },
+            ],
+          },
+          meta: { request_id: 'alert-evidence-undated', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Aucune preuve agrégée datée exploitable.')
+    expect(wrapper.text()).not.toContain('Abonnés évalués : 99')
+    expect(wrapper.text()).not.toContain('Proportion anormale : 90 %')
+  })
+
+  it('n’affiche pas de transition identique pour episode_persisted', async () => {
+    await loginAs('analyst')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: detailPayload,
+          meta: { request_id: 'alert-persist-event', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain(
+      `Anomalie persistante — ${formatAbidjanDate('2026-12-30T10:05:00+00:00')}`,
+    )
+    expect(wrapper.text()).not.toContain('À qualifier → À qualifier')
+  })
+
+  it('affiche une transition seulement lors d’un vrai changement de statut', async () => {
+    await loginAs('analyst')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: {
+            ...detailPayload,
+            status: 'confirmee',
+            events: [
+              ...detailPayload.events,
+              {
+                event_type: 'alert_confirmed',
+                from_status: 'a_qualifier',
+                to_status: 'confirmee',
+                created_at: '2026-12-30T10:10:00+00:00',
+              },
+            ],
+          },
+          meta: { request_id: 'alert-confirm-event', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Alerte confirmée')
+    expect(wrapper.text()).toContain('À qualifier → Confirmée')
+  })
+
+  it('conserve un repli lisible pour un événement inconnu', async () => {
+    await loginAs('analyst')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: {
+            ...detailPayload,
+            events: [
+              {
+                event_type: 'episode_note_interne',
+                from_status: 'a_qualifier',
+                to_status: 'a_qualifier',
+                created_at: '2026-12-30T10:06:00+00:00',
+              },
+            ],
+          },
+          meta: { request_id: 'alert-unknown-event', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Valeur non reconnue : episode_note_interne')
+    expect(wrapper.text()).toContain(formatAbidjanDate('2026-12-30T10:06:00+00:00'))
+    expect(wrapper.text()).not.toContain('À qualifier → À qualifier')
   })
 })

@@ -10,7 +10,6 @@ import {
 } from '../api/alerts'
 import {
   episodeLabel,
-  eventLabel,
   evidenceLabel,
   formatAbidjanDate,
   formatCount,
@@ -21,6 +20,11 @@ import {
   reasonLabel,
   statusLabel,
 } from '../alerts/labels'
+import {
+  evidenceEmptyMessage,
+  formatEventLine,
+  selectEvidenceForLatestObservation,
+} from '../alerts/evidence'
 import AlertNotices from '../components/AlertNotices.vue'
 import { canConfirmAlerts, canReadAlerts, canRejectAlerts } from '../auth/alertAccess'
 import { getCurrentUser, logout } from '../auth/session'
@@ -46,8 +50,20 @@ const canReject = computed(
 const canQualify = computed(() => canConfirm.value || canReject.value)
 const isSimulated = computed(() => alert.value?.is_simulated === true)
 
+const evidenceSelection = computed(() => {
+  if (!alert.value) {
+    return { status: 'empty' as const }
+  }
+  return selectEvidenceForLatestObservation(
+    alert.value.evidence,
+    alert.value.observations,
+    alert.value.last_observed_at,
+  )
+})
+
 const evidenceRows = computed(() => {
-  const payload = alert.value?.evidence[0]?.payload ?? {}
+  const payload =
+    evidenceSelection.value.status === 'selected' ? evidenceSelection.value.evidence.payload : {}
   const keys = [
     'sample_size',
     'distinct_subscribers',
@@ -166,7 +182,7 @@ onMounted(() => {
           </div>
           <div>
             <dt>Provenance de zone</dt>
-            <dd>{{ reasonLabel(alert.zone_limit) }} — {{ alert.zone_limit_label }}</dd>
+            <dd>{{ alert.zone_limit_label }}</dd>
           </div>
           <div>
             <dt>Épisode</dt>
@@ -209,7 +225,7 @@ onMounted(() => {
         <ul v-if="evidenceRows.length">
           <li v-for="row in evidenceRows" :key="row.key">{{ row.label }} : {{ row.value }}</li>
         </ul>
-        <p v-else>Aucune preuve agrégée.</p>
+        <p v-else>{{ evidenceEmptyMessage(evidenceSelection) }}</p>
         <p v-if="alert.reasons.length">
           Raisons : {{ alert.reasons.map((item) => reasonLabel(item)).join(', ') }}
         </p>
@@ -233,9 +249,7 @@ onMounted(() => {
         <h2>Journal des événements</h2>
         <ul>
           <li v-for="item in alert.events" :key="`${item.event_type}-${item.created_at}`">
-            {{ formatAbidjanDate(item.created_at) }} — {{ eventLabel(item.event_type) }} —
-            {{ item.from_status ? statusLabel(item.from_status) : '—' }} →
-            {{ item.to_status ? statusLabel(item.to_status) : '—' }}
+            {{ formatEventLine(item) }}
           </li>
         </ul>
       </section>

@@ -201,6 +201,8 @@ Le dashboard consomme uniquement l'API opérateur existante, avec la session coo
 
 - `/alerts` : liste des alertes visibles selon le rôle ;
 - `/alerts/:id` : preuves agrégées, observations, journal `alert_events`, provenance de zone ;
+- la preuve affichée est celle dont `payload.window_ended_at` correspond à l'observation la plus récente ; l'API n'expose pas de date propre sur `evidence` ;
+- une transition de statut n'est affichée que si `from_status` et `to_status` diffèrent ;
 - confirmation et rejet réservés aux permissions `alerts.confirm` et `alerts.reject` ;
 - l'analyste lit seulement ;
 - une alerte simulée affiche « Simulation — données fictives » sur sa ligne de liste, et en bandeau de détail seulement si `is_simulated === true` ;
