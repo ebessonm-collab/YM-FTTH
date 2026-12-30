@@ -15,6 +15,7 @@ class TestSession extends Model
         'user_id',
         'test_server_id',
         'geographic_zone_id',
+        'zone_source',
         'device_id',
         'status',
         'measurement_token_hash',

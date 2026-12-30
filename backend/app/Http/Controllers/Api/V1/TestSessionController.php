@@ -47,12 +47,13 @@ class TestSessionController extends Controller
             );
         }
 
-        $zoneId = $validated['zone_id'] ?? $user->profile?->geographic_zone_id;
+        $zone = $this->resolveSessionZone($user->profile?->geographic_zone_id, $validated['zone_id'] ?? null);
 
         $session = TestSession::query()->create([
             'user_id' => $user->id,
             'test_server_id' => $server->id,
-            'geographic_zone_id' => $zoneId,
+            'geographic_zone_id' => $zone['zone_id'],
+            'zone_source' => $zone['source'],
             'status' => 'created',
             'is_simulated' => false,
         ]);
@@ -266,12 +267,13 @@ class TestSessionController extends Controller
 
             $this->wifiRecorder->persist($session->id, $wifiPayload);
 
+            // La zone est figée à la création. Un zone_id éventuellement transmis
+            // ici est ignoré : il ne doit modifier ni geographic_zone_id ni zone_source.
             $session->forceFill([
                 'status' => 'completed',
                 'started_at' => $validated['started_at'],
                 'finished_at' => $validated['finished_at'],
                 'client_conditions' => $validated['conditions'] ?? null,
-                'geographic_zone_id' => $validated['zone_id'] ?? $session->geographic_zone_id,
                 'device_id' => $deviceId ?? $session->device_id,
                 'is_simulated' => false,
             ])->save();
@@ -286,6 +288,22 @@ class TestSessionController extends Controller
         $this->diagnosisRunner->runWithoutBlocking($fresh);
 
         return ApiResponse::success($this->sessionPayload($fresh->fresh(['server', 'networkMeasurement', 'wifiMeasurement', 'diagnosisRun'])));
+    }
+
+    /**
+     * @return array{zone_id: ?string, source: string}
+     */
+    private function resolveSessionZone(?string $profileZoneId, mixed $clientZoneId): array
+    {
+        if (is_string($clientZoneId) && $clientZoneId !== '') {
+            return ['zone_id' => $clientZoneId, 'source' => 'client'];
+        }
+
+        if (is_string($profileZoneId) && $profileZoneId !== '') {
+            return ['zone_id' => $profileZoneId, 'source' => 'profile'];
+        }
+
+        return ['zone_id' => null, 'source' => 'none'];
     }
 
     private function ownedSession(Request $request, string $id): TestSession|JsonResponse
