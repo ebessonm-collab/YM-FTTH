@@ -1,11 +1,11 @@
 # Module Correlation
 
-Phase 6 — PR B.
+Phase 6 — PR C.
 
-Ce module calcule une évaluation collective déterministe par zone.
-Il ne crée aucune alerte, aucun job et aucune route.
+Le moteur PR B évalue une zone. Le job persiste des épisodes candidats.
+Aucune alerte n'est confirmée automatiquement. Aucun incident n'est créé.
 
-Les valeurs 10 abonnés et 40 % sont des paramètres expérimentaux configurables.
+Les valeurs 10 abonnés et 40 % sont expérimentales.
 Ce ne sont pas des seuils officiels de Moov Africa.
 
-Voir `docs/14-moteur-correlation-phase-6.md`.
+La zone utilisée est une zone déclarée de profil, pas une position certifiée.

@@ -1,6 +1,6 @@
 # Moteur de corrélation collective — Phase 6 PR B
 
-**Statut :** moteur déterministe implémenté. Aucune alerte n'est générée.  
+**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement.  
 **Base :** `main` au commit `43e04345`.  
 **Référence PR A :** [13-fondations-correlation-phase-6.md](13-fondations-correlation-phase-6.md).
 
@@ -14,7 +14,7 @@ Le moteur analyse, pour une zone et un instant T :
 - les diagnostics individuels déjà calculés ;
 - les signalements soumis.
 
-Il produit un résultat structuré. Il n'écrit rien dans `alerts`, `alert_observations`, `incidents` ou `incident_reports`. Il n'ouvre aucune route et ne planifie aucun job.
+Il produit un résultat structuré. Le calcul lui-même n'écrit rien. La PR C appelle ce moteur, puis persiste un épisode candidat. Aucun incident n'est créé.
 
 ## 2. Paramètres
 
@@ -171,11 +171,27 @@ Le moteur explique un refus : `absence_de_donnees`, `seuil_abonnes_non_atteint`,
 
 Aucun nom, e-mail, téléphone, identifiant d'abonné ou description libre n'y figure.
 
-## 10. Hors périmètre
+## 10. PR C — épisodes, job et qualification
 
-- job ou commande périodique ;
-- écriture d'alertes ;
-- routes et écrans d'alertes ;
-- confirmation ou rejet ;
-- transformation en incident ;
-- Phase 7.
+Le job `CorrelateZoneWindowJob` et la commande `correlation:evaluate` appellent le moteur sans le réécrire. La planification lit `evaluation_interval_minutes` en base.
+
+Une alerte est un épisode :
+
+- nouvelle anomalie : `status=a_qualifier`, `observation_state=nouvelle` ;
+- persistance après `persistence_min_observations` : même épisode, `persistante` ;
+- disparition après `disappearance_missed_evaluations` : `disparue`, `episode_state=ended` ;
+- nouvelle anomalie ensuite : nouvel épisode distinct.
+
+Idempotence : verrou transactionnel, index unique partiel des épisodes actifs, unicité `(alert_id, observed_at)`. Rejouer la même évaluation ne crée rien. Deux jobs concurrents n'ouvrent qu'un épisode actif.
+
+Une alerte n'est jamais confirmée automatiquement. Support et superviseur qualifient dans leur zone. L'analyste lit seulement. L'administrateur a une lecture globale.
+
+Chaque alerte porte `zone_declaree_profil` : la zone vient du profil déclaré, ce n'est pas une position certifiée. Cette limite reste une **décision ouverte** avant toute mise en production.
+
+Les seuils 10 / 40 % / 15 min / 5 min et les paramètres de persistance restent expérimentaux.
+
+## 11. Hors périmètre
+
+- transformation alerte → incident ;
+- dashboard Vue et carte (PR D / Phase 7) ;
+- notifications externes.

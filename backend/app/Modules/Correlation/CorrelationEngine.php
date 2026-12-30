@@ -9,6 +9,8 @@ use Carbon\CarbonInterface;
 
 class CorrelationEngine
 {
+    public const ENGINE_VERSION = '6.0.0';
+
     public function __construct(
         private readonly EligibleDataCollector $collector,
         private readonly SignalQualifier $qualifier,
