@@ -8,16 +8,16 @@ Un résultat mesuré depuis le téléphone n'est pas une mesure officielle de Mo
 
 ## État
 
-Phase 2 : projet Flutter, cible Android d'abord. Connexion par jeton Bearer Sanctum, puis lecture de `GET /api/v1/health`. Les mesures réseau arrivent en Phase 3.
+Phase 3 : connexion par jeton Bearer Sanctum, lecture de la santé, lancement d'un test réel vers le serveur Go, historique.
 
-URL par défaut sur émulateur Android : `http://10.0.2.2:8000/api/v1`.
+URL par défaut sur émulateur Android : `http://10.0.2.2:8000/api/v1` et `http://10.0.2.2:8085`.
 
 ## Lancement local
 
 ```powershell
 cd D:\PROJETS\YM-FTTH\mobile
 flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 --dart-define=MEASUREMENT_BASE_URL=http://10.0.2.2:8085
 ```
 
 Sur téléphone physique, remplacer `10.0.2.2` par l'adresse IP locale du PC Windows.

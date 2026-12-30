@@ -18,4 +18,7 @@ npm install
 Set-Location (Join-Path $Root "mobile")
 flutter pub get
 
-Write-Host "Socle préparé. Lancez ensuite start-backend.ps1, start-dashboard.ps1, puis flutter run dans mobile/."
+Set-Location (Join-Path $Root "measurement")
+if (-not (Test-Path ".env")) { Copy-Item ".env.example" ".env" }
+
+Write-Host "Socle préparé. Lancez ensuite start-backend.ps1, start-dashboard.ps1, start-measurement.ps1, puis flutter run dans mobile/."

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\GeographicZone;
 use App\Models\Role;
+use App\Models\TestServer;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserProfile;
@@ -17,6 +18,15 @@ class DemoDataSeeder extends Seeder
         if (! app()->environment(['local', 'testing']) && ! (bool) config('moov.demo_mode')) {
             return;
         }
+
+        TestServer::query()->updateOrCreate(
+            ['name' => 'Serveur de mesure prototype local'],
+            [
+                'base_url' => rtrim((string) config('moov.measurement_public_base_url', 'http://127.0.0.1:8085'), '/'),
+                'is_active' => true,
+                'is_simulated' => false,
+            ],
+        );
 
         $password = (string) env('DEMO_ACCOUNT_PASSWORD', '');
         if ($password === '') {

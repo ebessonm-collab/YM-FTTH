@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AdminCatalogController;
+use App\Http\Controllers\Api\V1\AdminTestServerController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IsolationController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\TestSessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -46,6 +48,12 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/profile/devices', [ProfileController::class, 'storeDevice']);
             Route::get('/zones', [ProfileController::class, 'zones']);
 
+            Route::get('/tests', [TestSessionController::class, 'index']);
+            Route::post('/tests', [TestSessionController::class, 'store'])
+                ->middleware('throttle:measurement-session');
+            Route::get('/tests/{id}', [TestSessionController::class, 'show']);
+            Route::post('/tests/{id}/results', [TestSessionController::class, 'storeResults']);
+
             Route::get('/reports', [IsolationController::class, 'reports']);
             Route::get('/reports/{report}', [IsolationController::class, 'showReport']);
             Route::get('/reports/{report}/attachments/{attachment}', [IsolationController::class, 'showAttachment']);
@@ -65,6 +73,10 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('permission:zones.manage');
             Route::get('/admin/audit-logs', [AdminCatalogController::class, 'auditLogs'])
                 ->middleware('permission:audit.read');
+            Route::get('/admin/test-servers', [AdminTestServerController::class, 'index'])
+                ->middleware('permission:test_servers.manage');
+            Route::post('/admin/test-servers', [AdminTestServerController::class, 'store'])
+                ->middleware('permission:test_servers.manage');
         });
     });
 });

@@ -8,7 +8,7 @@ Le trafic de mesure ne passe pas par ce backend. Laravel crée la session, puis 
 
 ## État
 
-Phase 2 : authentification Sanctum, rôles, permissions, profil et schéma métier initial.
+Phase 3 : authentification Sanctum, sessions de test, jetons de mesure et historique. Le diagnostic n'est pas encore implémenté.
 
 - Flutter : jetons Bearer.
 - Dashboard : cookies de session, CSRF, CORS avec credentials.

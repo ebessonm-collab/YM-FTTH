@@ -1,0 +1,19 @@
+name: moov-connect-ai-measurement
+
+services:
+  measurement:
+    build: .
+    container_name: moov-connect-ai-measurement
+    restart: unless-stopped
+    ports:
+      - "${MEASUREMENT_PORT:-8085}:8085"
+    env_file:
+      - .env
+    environment:
+      MEASUREMENT_HOST: 0.0.0.0
+      MEASUREMENT_PORT: 8085
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8085/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 8

@@ -2,19 +2,88 @@
 
 ## Rôle
 
-Recevoir directement les tests de connectivité lancés depuis le téléphone : débit descendant, débit montant, latence, jitter et perte de paquets, autant que la mesure le permet.
+Recevoir directement les tests de connectivité lancés depuis le téléphone : débit descendant, débit montant, latence et jitter HTTP.
 
-Laravel crée la session et un jeton à durée limitée. Le téléphone parle ensuite à ce serveur. Les résultats retournent à l'API Laravel.
+Laravel crée la session et un jeton temporaire signé. Le téléphone parle ensuite à ce serveur Go. Les résultats retournent à l'API Laravel.
 
-Ce serveur ne produit pas le diagnostic et ne conclut pas à une panne opérateur.
+Ce serveur :
+- n'accède pas à PostgreSQL ;
+- ne produit pas le diagnostic ;
+- ne conclut pas à une panne opérateur ;
+- ne présente aucune mesure comme une observation officielle de Moov Africa.
 
-## État
+## Technologie validée
 
-Phase 0 : dossier réservé, contrat initial dans [docs/04-contrats-api.md](../docs/04-contrats-api.md), variables dans [`.env.example`](.env.example).  
-Le serveur n'est pas encore implémenté.
+Martial a validé Go + Docker Compose sous WSL2 Ubuntu, port de développement `8085`.
 
-## Phase 1
+## Endpoints
 
-Pas encore de serveur fonctionnel. La Phase 1 documente seulement l'URL prévue, `http://127.0.0.1:8080`. L'implémentation appartient à la Phase 3.
+| Méthode | Chemin | Auth | Rôle |
+| --- | --- | --- | --- |
+| GET | `/health` | Non, limité en débit | Disponibilité |
+| GET | `/config` | Jeton de mesure | Limites et honnêteté du protocole |
+| GET | `/ping` | Jeton de mesure | Échantillon RTT HTTP |
+| GET | `/download` | Jeton de mesure | Flux descendant |
+| POST | `/upload` | Jeton de mesure | Flux montant |
 
-Le choix de technologie (service dédié léger, ou outil de mesure existant encapsulé) est à confirmer avant la Phase 3. Il devra permettre un test réel depuis le téléphone, sans faire transiter la charge de mesure par Laravel.
+Le jeton se transmet uniquement dans `Authorization: Bearer <measurement_token>`.
+
+## Jetons temporaires
+
+Format : `mct1.<payload_base64url>.<signature_base64url>`
+
+- signature : HMAC-SHA256 du texte `mct1.<payload>` avec `MEASUREMENT_TOKEN_SECRET` ;
+- payload JSON : `v`, `sid`, `uid`, `srv`, `scp`, `iat`, `exp`, `jti`, `mdb`, `mub`, `mds` ;
+- expiration : `MEASUREMENT_TOKEN_TTL_MINUTES`, 15 par défaut ;
+- périmètre `scp` : `config`, `ping`, `download`, `upload` ;
+- Laravel stocke seulement le SHA-256 du jeton, jamais le secret dans Git.
+
+Le secret est partagé entre `backend/.env` et `measurement/.env`. Génération locale :
+
+```bash
+openssl rand -hex 32
+```
+
+## Jitter et perte de paquets
+
+- Jitter : moyenne des écarts absolus entre RTT HTTP successifs. Ce n'est pas un jitter ICMP.
+- Perte de paquets : **non disponible**. HTTP/TCP retransmet les segments perdus. Le serveur et l'API renvoient `packet_loss_available=false` plutôt qu'une valeur inventée.
+
+## Limites
+
+Configurables par variables d'environnement : durée d'un transfert, volume descendant et montant, concurrence globale et par jeton, fréquence par IP et par jeton.
+
+## Docker Compose sous WSL2 Ubuntu
+
+Depuis le clone Windows, ouvrir Ubuntu WSL2 :
+
+```bash
+cd /mnt/d/PROJETS/YM-FTTH/measurement
+cp .env.example .env
+# Éditer .env : MEASUREMENT_TOKEN_SECRET identique à backend/.env
+docker compose up -d --build
+docker compose ps
+docker compose logs -f
+docker compose down
+```
+
+Port publié : `8085`. Le conteneur écoute sur `0.0.0.0`.
+
+## Accès clients
+
+| Client | URL de mesure |
+| --- | --- |
+| PC / WSL | `http://127.0.0.1:8085` |
+| Émulateur Android | `http://10.0.2.2:8085` |
+| Téléphone physique, même réseau local | `http://ADRESSE_IP_LOCALE_DU_PC:8085` |
+
+`localhost` et `127.0.0.1` ne désignent pas le PC depuis l'émulateur ni depuis un téléphone.
+
+Sous Windows, autoriser le port 8085 dans le pare-feu si un téléphone doit joindre le serveur. Docker Desktop doit publier le port vers l'hôte.
+
+## Tests
+
+```bash
+cd measurement
+go test ./...
+```

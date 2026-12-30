@@ -17,3 +17,4 @@ Lire d'abord le [dossier de lancement](00-dossier-de-lancement.md), puis le [pro
 13. [Compte rendu Phase 0](comptes-rendus/phase-0.md)
 14. [Compte rendu Phase 1](comptes-rendus/phase-1.md)
 15. [Compte rendu Phase 2](comptes-rendus/phase-2.md)
+16. [Compte rendu Phase 3](comptes-rendus/phase-3.md)

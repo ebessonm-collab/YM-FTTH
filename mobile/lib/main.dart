@@ -3,16 +3,23 @@ import 'package:material_ui/material_ui.dart';
 import 'auth_api.dart';
 import 'config.dart';
 import 'health_api.dart';
+import 'measurement_api.dart';
 
 void main() {
   runApp(const MoovConnectApp());
 }
 
 class MoovConnectApp extends StatelessWidget {
-  const MoovConnectApp({super.key, this.healthApi, this.authApi});
+  const MoovConnectApp({
+    super.key,
+    this.healthApi,
+    this.authApi,
+    this.measurementApi,
+  });
 
   final HealthApi? healthApi;
   final AuthApi? authApi;
+  final MeasurementApi? measurementApi;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +32,7 @@ class MoovConnectApp extends StatelessWidget {
       home: SessionGate(
         healthApi: healthApi ?? HealthApi(),
         authApi: authApi ?? AuthApi(),
+        measurementApi: measurementApi ?? MeasurementApi(),
       ),
     );
   }
@@ -35,10 +43,12 @@ class SessionGate extends StatefulWidget {
     super.key,
     required this.healthApi,
     required this.authApi,
+    required this.measurementApi,
   });
 
   final HealthApi healthApi;
   final AuthApi authApi;
+  final MeasurementApi measurementApi;
 
   @override
   State<SessionGate> createState() => _SessionGateState();
@@ -81,6 +91,7 @@ class _SessionGateState extends State<SessionGate> {
     return HomePage(
       healthApi: widget.healthApi,
       authApi: widget.authApi,
+      measurementApi: widget.measurementApi,
       user: _user!,
       onLoggedOut: () => setState(() => _user = null),
     );
@@ -181,12 +192,14 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.healthApi,
     required this.authApi,
+    required this.measurementApi,
     required this.user,
     required this.onLoggedOut,
   });
 
   final HealthApi healthApi;
   final AuthApi authApi;
+  final MeasurementApi measurementApi;
   final AuthUser user;
   final VoidCallback onLoggedOut;
 
@@ -196,8 +209,12 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _loading = true;
+  bool _runningTest = false;
   String? _error;
+  String? _testError;
   HealthStatus? _health;
+  List<TestSessionSummary> _history = const [];
+  MeasurementRunResult? _lastRun;
 
   @override
   void initState() {
@@ -212,11 +229,18 @@ class _HomePageState extends State<HomePage> {
     });
     try {
       final health = await widget.healthApi.fetchHealth();
+      List<TestSessionSummary> history = const [];
+      try {
+        history = await widget.measurementApi.history();
+      } catch (_) {
+        history = const [];
+      }
       if (!mounted) {
         return;
       }
       setState(() {
         _health = health;
+        _history = history;
         _loading = false;
       });
     } catch (error) {
@@ -227,6 +251,33 @@ class _HomePageState extends State<HomePage> {
         _health = null;
         _error = error.toString().replaceFirst('Exception: ', '');
         _loading = false;
+      });
+    }
+  }
+
+  Future<void> _runTest() async {
+    setState(() {
+      _runningTest = true;
+      _testError = null;
+    });
+    try {
+      final result = await widget.measurementApi.runRealTest();
+      final history = await widget.measurementApi.history();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _lastRun = result;
+        _history = history;
+        _runningTest = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _testError = error.toString().replaceFirst('Exception: ', '');
+        _runningTest = false;
       });
     }
   }
@@ -269,7 +320,8 @@ class _HomePageState extends State<HomePage> {
                 'Adresse e-mail non vérifiée. Certaines actions resteront bloquées.',
               ),
             const SizedBox(height: 8),
-            Text('URL configurée : ${AppConfig.apiBaseUrl}'),
+            Text('URL API : ${AppConfig.apiBaseUrl}'),
+            Text('URL mesure : ${AppConfig.measurementBaseUrl}'),
             const SizedBox(height: 16),
             if (_loading) const Center(child: CircularProgressIndicator()),
             if (_error != null)
@@ -280,7 +332,57 @@ class _HomePageState extends State<HomePage> {
             ],
             const SizedBox(height: 16),
             const Text(
-              'Les mesures réseau et le diagnostic arriveront dans les phases suivantes.',
+              'Un test mesure le chemin entre ce téléphone et le serveur du prototype. Ce n’est pas une mesure officielle de Moov Africa. Le diagnostic arrivera en Phase 4.',
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _runningTest ? null : _runTest,
+              child: Text(
+                _runningTest ? 'Mesure en cours…' : 'Lancer un test réel',
+              ),
+            ),
+            if (_testError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _testError!,
+                style: const TextStyle(color: Color(0xFF9B1C1C)),
+              ),
+            ],
+            if (_lastRun != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Débit descendant : ${_lastRun!.downloadMbps.toStringAsFixed(2)} Mbit/s',
+              ),
+              Text(
+                'Débit montant : ${_lastRun!.uploadMbps.toStringAsFixed(2)} Mbit/s',
+              ),
+              Text(
+                'Latence médiane : ${_lastRun!.rttMs.toStringAsFixed(2)} ms',
+              ),
+              Text(
+                _lastRun!.jitterAvailable
+                    ? 'Jitter HTTP : ${_lastRun!.jitterMs!.toStringAsFixed(2)} ms'
+                    : 'Jitter : non disponible',
+              ),
+              const Text('Perte de paquets : non disponible'),
+            ],
+            const SizedBox(height: 16),
+            const Text('Historique de vos tests'),
+            if (_history.isEmpty)
+              const Text('Aucun test enregistré pour le moment.'),
+            ..._history.map(
+              (item) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${item.status} — ${item.createdAt}'),
+                subtitle: Text(
+                  item.downloadMbps == null
+                      ? 'Résultat en attente'
+                      : 'Desc. ${item.downloadMbps!.toStringAsFixed(2)} Mbit/s · '
+                            'Mont. ${item.uploadMbps?.toStringAsFixed(2) ?? 'n/d'} Mbit/s · '
+                            'RTT ${item.rttMs?.toStringAsFixed(2) ?? 'n/d'} ms · '
+                            'Perte : ${item.packetLossAvailable ? (item.packetLossLabel ?? '') : 'non disponible'}',
+                ),
+              ),
             ),
           ],
         ),

@@ -55,11 +55,11 @@ Versions vérifiées pendant la Phase 1 sur l'environnement d'agent Linux, à co
 | PostgreSQL + PostGIS | `127.0.0.1:5432` | Préparé en Phase 0, utilisé en Phase 1 |
 | API Laravel | `http://127.0.0.1:8000` | Phase 1 |
 | Dashboard Vue.js | `http://127.0.0.1:5173` | Phase 1 |
-| Serveur de mesure | `http://127.0.0.1:8080` | Phase 3, contrat dès maintenant |
+| Serveur de mesure Go | `http://127.0.0.1:8085` | Phase 3 |
 | Moteur Python | `http://127.0.0.1:8090` | Lorsque FastAPI sera nécessaire |
 | Mail local | journal Laravel ou Mailpit | Phase 2, réinitialisation du mot de passe |
 
-Sur l'émulateur Android, `127.0.0.1` désigne l'émulateur lui-même. L'application Flutter devra alors utiliser `10.0.2.2` pour joindre les services de la machine Windows. Sur un téléphone physique, il faudra l'adresse IP locale du PC.
+Sur l'émulateur Android, `127.0.0.1` désigne l'émulateur lui-même. L'application Flutter devra alors utiliser `10.0.2.2` pour joindre l'API (`8000`) et le serveur de mesure (`8085`) de la machine Windows. Sur un téléphone physique, il faudra l'adresse IP locale du PC. Martial lance le serveur de mesure depuis WSL2 Ubuntu avec Docker Compose.
 
 ## 4. Fichiers d'environnement
 
@@ -110,6 +110,8 @@ Quand `DEMO_MODE=true`, les réponses et les écrans doivent pouvoir signaler qu
 | `SESSION_HTTP_ONLY` | `true`, cookie de session inaccessible au JavaScript |
 | `SESSION_SECURE_COOKIE` | `false` en local HTTP, `true` en production HTTPS |
 | `MEASUREMENT_TOKEN_TTL_MINUTES` | Durée du jeton de session de mesure |
+| `MEASUREMENT_TOKEN_SECRET` | Secret HMAC partagé avec le serveur Go, hors Git |
+| `MEASUREMENT_PUBLIC_BASE_URL` | URL du serveur de mesure vue par le téléphone |
 | `DIAGNOSIS_RULESET_VERSION` | Version du moteur de règles |
 | `CORRELATION_MIN_DISTINCT_SUBSCRIBERS` | Valeur initiale de démo : `3` |
 | `CORRELATION_WINDOW_MINUTES` | Fenêtre temporelle configurable |
