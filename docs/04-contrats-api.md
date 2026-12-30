@@ -322,7 +322,7 @@ En mode démonstration, l'assistant peut s'appuyer sur des règles et des mesure
 | Méthode | Chemin | Phase | Notes |
 | --- | --- | --- | --- |
 | GET | `/operator/overview` | 7 | Chaque indicateur porte `period` et `scope` |
-| GET | `/operator/alerts` | 6-7 | |
+| GET | `/operator/alerts` | 6-7 | Non implémenté. La PR A prépare seulement les structures. |
 | GET | `/operator/alerts/{id}` | 6-7 | Inclut `alert_evidence` |
 | POST | `/operator/alerts/{id}/confirm` | 6-7 | |
 | POST | `/operator/alerts/{id}/reject` | 6-7 | |

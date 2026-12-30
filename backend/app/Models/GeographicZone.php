@@ -28,4 +28,9 @@ class GeographicZone extends Model
     {
         return $this->hasMany(UserProfile::class, 'geographic_zone_id');
     }
+
+    public function alerts(): HasMany
+    {
+        return $this->hasMany(Alert::class, 'geographic_zone_id');
+    }
 }
