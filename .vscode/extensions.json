@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "bmewburn.vscode-intelephense-client",
+    "Dart-Code.flutter",
+    "Vue.volar",
+    "ms-python.python",
+    "EditorConfig.EditorConfig",
+    "bierner.markdown-mermaid"
+  ]
+}
