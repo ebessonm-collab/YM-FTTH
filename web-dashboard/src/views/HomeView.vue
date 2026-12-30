@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+import { canReadAlerts } from '../auth/alertAccess'
 import { fetchHealth, type HealthData } from '../api/health'
 import { fetchDiagnosis, type DiagnosisData } from '../api/diagnosis'
 import {
@@ -36,6 +37,7 @@ const canReadReports = Boolean(
 )
 const canQualify = Boolean(user?.permissions.includes('reports.qualify'))
 const canReadAllReports = Boolean(user?.permissions.includes('reports.read.all'))
+const canSeeAlerts = canReadAlerts(user)
 const reports = ref<OperatorReport[]>([])
 const unassignedReports = ref<OperatorReport[]>([])
 const selectedReport = ref<OperatorReport | null>(null)
@@ -144,7 +146,7 @@ onMounted(() => {
 
     <header class="header">
       <div>
-        <p class="eyebrow">Phase 5 — signalements et diagnostics</p>
+        <p class="eyebrow">Phase 6 — signalements, diagnostics et alertes</p>
         <h1>Dashboard opérateur</h1>
       </div>
       <button type="button" class="secondary" @click="signOut">Déconnexion</button>
@@ -198,6 +200,13 @@ onMounted(() => {
         </ul>
         <p class="disclaimer">{{ diagnosis.disclaimer }}</p>
       </div>
+    </section>
+
+    <section class="card" v-if="canSeeAlerts">
+      <h2>Alertes candidates</h2>
+      <p>Une alerte est un signal à qualifier, pas un incident confirmé.</p>
+      <p>Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée.</p>
+      <RouterLink to="/alerts">Ouvrir la liste des alertes</RouterLink>
     </section>
 
     <section class="card" v-if="canReadReports">

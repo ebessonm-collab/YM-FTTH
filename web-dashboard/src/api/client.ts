@@ -12,7 +12,38 @@ export type ApiSuccess<T> = {
   meta: {
     request_id: string
     demo_mode: boolean
+    page?: number
+    per_page?: number
+    total?: number
   }
+}
+
+export class ApiRequestError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details?: Record<string, string[]>
+
+  constructor(status: number, code: string, message: string, details?: Record<string, string[]>) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+export function describeApiError(error: unknown, fallback: string): string {
+  if (error instanceof ApiRequestError) {
+    const details = error.details
+      ? Object.values(error.details)
+          .flat()
+          .filter((item) => item.trim() !== '')
+      : []
+    const suffix = details.length > 0 ? ` ${details.join(' ')}` : ''
+    return `Erreur ${error.status} — ${error.message}${suffix}`
+  }
+
+  return error instanceof Error ? error.message : fallback
 }
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000/api/v1'
@@ -66,8 +97,15 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const payload = (await response.json()) as ApiSuccess<T> | ApiErrorResponse
 
   if (!response.ok) {
-    const message = 'error' in payload ? payload.error.message : 'La requête a échoué.'
-    throw new Error(message)
+    if ('error' in payload) {
+      throw new ApiRequestError(
+        response.status,
+        payload.error.code,
+        payload.error.message,
+        payload.error.details,
+      )
+    }
+    throw new ApiRequestError(response.status, 'request_failed', 'La requête a échoué.')
   }
 
   return payload as ApiSuccess<T>

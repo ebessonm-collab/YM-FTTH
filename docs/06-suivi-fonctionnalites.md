@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase 5, 30 décembre 2026  
+**Dernière mise à jour :** Phase 6 PR D, 30 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -118,12 +118,13 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | --- | --- |
 | Fondations PR A | terminée | modèles, paramètres, épisodes, index, permissions |
 | Moteur de corrélation PR B | terminée | zone figée à la création ; `wifi` et `autre` exclus du calcul |
-| Job et épisodes PR C | en relecture | persistance consécutive ; planificateur désactivé par défaut |
+| Job et épisodes PR C | terminée | persistance consécutive ; planificateur désactivé par défaut |
+| Dashboard alertes PR D | en relecture | liste, détail, qualification selon le rôle ; pas de carte |
 | Regroupement par zone et période | terminée | fenêtre UTC inclusive, `finished_at` et soumission |
 | Comptage d'abonnés distincts | terminée | `sample_size`, `distinct_subscribers`, ratio |
 | Contrôle des serveurs de mesure | terminée | `unknown`, `unavailable` et `degraded` exclus |
-| Génération d'alertes | en relecture | épisodes candidats uniquement ; incidents hors périmètre |
-| Qualification humaine des alertes | en relecture | support/superviseur de zone ; analyste lecture seule |
+| Génération d'alertes | terminée | épisodes candidats uniquement ; incidents hors périmètre |
+| Qualification humaine des alertes | terminée | support/superviseur de zone ; analyste lecture seule |
 
 ## Phase 7 — Dashboard opérateur
 

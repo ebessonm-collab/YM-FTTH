@@ -1,6 +1,6 @@
 # Moteur de corrélation collective — Phase 6 PR B
 
-**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement.  
+**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement. La PR D affiche ces alertes dans le dashboard Vue.  
 **Base :** `main` au commit `43e04345`.  
 **Référence PR A :** [13-fondations-correlation-phase-6.md](13-fondations-correlation-phase-6.md).
 
@@ -195,8 +195,23 @@ Chaque alerte porte `zone_declaree_profil` : la zone vient du profil déclaré, 
 
 Les seuils 10 / 40 % / 15 min / 5 min et les paramètres de persistance restent expérimentaux.
 
-## 11. Hors périmètre
+## 11. PR D — dashboard Vue minimal
+
+Le dashboard consomme uniquement l'API opérateur existante, avec la session cookie Sanctum.
+
+- `/alerts` : liste des alertes visibles selon le rôle ;
+- `/alerts/:id` : preuves agrégées, observations, journal `alert_events`, provenance de zone ;
+- confirmation et rejet réservés aux permissions `alerts.confirm` et `alerts.reject` ;
+- l'analyste lit seulement ;
+- une alerte simulée affiche « Simulation — données fictives » ;
+- la zone reste déclarative : « Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée » ;
+- une alerte reste un signal à qualifier, jamais un incident confirmé ;
+- les seuils restent expérimentaux.
+
+Aucun nom, e-mail ou téléphone d'abonné n'est affiché. Il n'y a pas de carte.
+
+## 12. Hors périmètre
 
 - transformation alerte → incident ;
-- dashboard Vue et carte (PR D / Phase 7) ;
+- carte et dashboard métier complet (Phase 7) ;
 - notifications externes.
