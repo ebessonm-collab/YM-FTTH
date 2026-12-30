@@ -96,7 +96,7 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 
 | Élément | État |
 | --- | --- |
-| Conception des signalements | en cours | [12-conception-signalements.md](12-conception-signalements.md), en attente de validation |
+| Conception des signalements | terminée | [12-conception-signalements.md](12-conception-signalements.md), 14 décisions et 4 précisions validées par Martial |
 | Création | non commencée | code volontairement non commencé |
 | Qualification | non commencée | |
 | Suivi et statuts | non commencée | |

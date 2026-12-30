@@ -1,6 +1,6 @@
 # Contrats API — Moov Connect AI
 
-**Phase :** préparation Phase 5 — conception des signalements, code Phase 5 non commencé  
+**Phase :** préparation Phase 5 — conception validée, code Phase 5 non commencé  
 **Préfixe :** `/api/v1`  
 **Statut :** les routes de santé, d'authentification, de profil, d'administration Phase 2, d'isolation, de sessions de test, d'historique et de diagnostic sont implémentées. Le signalement complet et le dashboard métier Phase 7 restent un contrat.
 
@@ -154,9 +154,9 @@ Les informations d'abonnement saisies par l'abonné sont déclaratives. Elles ne
 | GET | `/tests/{id}` | 3 | Session, mesures, statut |
 | POST | `/tests/{id}/results` | 3 | Résultats après le trafic direct vers le serveur de mesure |
 | GET | `/tests/{id}/diagnosis` | 4 | Diagnostic explicable. Implémenté. |
-| POST | `/tests/{id}/feedback` | 5 | Proposition Phase 5 : un retour par diagnostic, non modifiable. Non implémenté. |
-| GET | `/tests/{id}/feedback` | 5 | Proposition Phase 5. Non implémenté. |
-| GET | `/operator/tests` | 5 | Proposition Phase 5 : liste isolée par zone. Non implémenté. |
+| POST | `/tests/{id}/feedback` | 5 | Validé : un retour par diagnostic, non modifiable, aucun réentraînement. Non implémenté. |
+| GET | `/tests/{id}/feedback` | 5 | Validé. Non implémenté. |
+| GET | `/operator/tests` | 5 | Validé : liste isolée par zone, sans nom ni e-mail. Non implémenté. |
 
 ### 4.1. `POST /tests`
 
@@ -283,14 +283,15 @@ Le diagnostic est déclenché après l'enregistrement des résultats. Si le mote
 
 | Méthode | Chemin | Phase | Notes |
 | --- | --- | --- | --- |
-| POST | `/reports` | 5 | Proposition : création, anti-doublon, limitation de fréquence. Non implémenté. |
-| GET | `/reports` | 2-5 | Phase 2 : lecture isolée. Proposition Phase 5 : support limité à sa zone. |
+| POST | `/reports` | 5 | Validé : création transactionnelle, index unique partiel, `409` si doublon ouvert. Non implémenté. |
+| GET | `/reports` | 2-5 | Phase 2 : lecture isolée. Validé Phase 5 : support limité à sa zone. |
 | GET | `/reports/{id}` | 2-5 | 404 si le signalement n'appartient pas à l'abonné |
-| POST | `/reports/{id}/comments` | 5 | Proposition. Commentaire interne jamais renvoyé à l'abonné. |
-| POST | `/reports/{id}/attachments` | 5 | Proposition, sous réserve de validation. |
-| GET | `/reports/{id}/attachments/{attachment}` | 2-5 | Phase 2 : contrôle d'accès uniquement |
-| GET | `/operator/reports` | 5 | Proposition : file support isolée par zone. |
-| PATCH | `/operator/reports/{id}` | 5 | Proposition : qualification et statut. Non implémenté. |
+| POST | `/reports/{id}/comments` | 5 | Validé. Commentaire interne jamais renvoyé à l'abonné. |
+| POST | `/reports/{id}/attachments` | 5 | Validé : 5 Mo par fichier, MIME réel et magic bytes, nom serveur. |
+| GET | `/reports/{id}/attachments/{attachment}` | 2-5 | Téléchargement authentifié, contrôle revérifié à chaque requête. |
+| GET | `/operator/reports` | 5 | Validé : file de zone ; non affectés réservés à `reports.read.all`. |
+| PATCH | `/operator/reports/{id}` | 5 | Validé : qualification et statut, événement atomique. Non implémenté. |
+| POST | `/operator/reports/{id}/assign-zone` | 5 | Validé : affectation par rôle global, tracée. Non implémenté. |
 
 Statuts : `nouveau`, `en_attente_de_qualification`, `en_cours_analyse`, `en_investigation`, `resolu`, `rejete`, `cloture`.
 
