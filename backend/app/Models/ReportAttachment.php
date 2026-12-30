@@ -15,9 +15,12 @@ class ReportAttachment extends Model
         'user_id',
         'disk',
         'path',
+        'stored_name',
         'original_name',
         'mime_type',
+        'detected_mime',
         'size_bytes',
+        'sha256',
     ];
 
     public function report(): BelongsTo

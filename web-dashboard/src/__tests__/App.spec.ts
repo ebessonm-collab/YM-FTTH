@@ -72,12 +72,21 @@ describe('Dashboard auth', () => {
                 status: 'active',
                 email_verified: true,
                 roles: ['administrator'],
-                permissions: ['operator.access', 'diagnosis.read.all'],
+                permissions: ['operator.access', 'diagnosis.read.all', 'reports.read.all', 'reports.qualify', 'tests.read.zone'],
                 is_simulated: true,
                 simulation_label: 'compte_demonstration',
               },
             },
             meta: { request_id: 'login-test', demo_mode: true },
+          }),
+        }
+      }
+      if (url.includes('/operator/reports') || url.includes('/operator/tests')) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [],
+            meta: { request_id: 'reports-test', demo_mode: true },
           }),
         }
       }
@@ -133,6 +142,8 @@ describe('Dashboard auth', () => {
     expect(wrapper.text()).toContain('Ce n’est pas un jitter réseau au sens strict.')
     expect(wrapper.text()).toContain('Diagnostic d’un test')
     expect(wrapper.text()).toContain('Consultation en lecture seule')
+    expect(wrapper.text()).toContain('Signalements de la zone')
+    expect(wrapper.text()).toContain('Liste opérateur des tests')
     expect(localStorage.getItem('token')).toBeNull()
     expect(localStorage.getItem('auth_token')).toBeNull()
   })
@@ -223,7 +234,7 @@ describe('Dashboard auth', () => {
                   status: 'active',
                   email_verified: true,
                   roles: ['administrator'],
-                  permissions: ['operator.access', 'diagnosis.read.all'],
+                  permissions: ['operator.access', 'diagnosis.read.all', 'reports.read.all', 'reports.qualify', 'tests.read.zone'],
                   is_simulated: true,
                   simulation_label: 'compte_demonstration',
                 },

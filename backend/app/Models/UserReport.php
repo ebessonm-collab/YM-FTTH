@@ -16,10 +16,20 @@ class UserReport extends Model
     protected $fillable = [
         'user_id',
         'test_session_id',
+        'diagnosis_run_id',
         'geographic_zone_id',
+        'zone_assignment',
         'category',
+        'qualified_category',
         'description',
         'status',
+        'subscriber_status_label',
+        'priority',
+        'diagnosis_snapshot',
+        'qualified_at',
+        'resolved_at',
+        'closed_at',
+        'reopen_count',
         'is_simulated',
     ];
 
@@ -27,12 +37,22 @@ class UserReport extends Model
     {
         return [
             'is_simulated' => 'boolean',
+            'diagnosis_snapshot' => 'array',
+            'qualified_at' => 'datetime',
+            'resolved_at' => 'datetime',
+            'closed_at' => 'datetime',
+            'reopen_count' => 'integer',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(TestSession::class, 'test_session_id');
     }
 
     public function comments(): HasMany
@@ -43,5 +63,10 @@ class UserReport extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(ReportAttachment::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(ReportEvent::class)->orderBy('created_at');
     }
 }

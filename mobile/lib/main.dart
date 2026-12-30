@@ -5,6 +5,8 @@ import 'config.dart';
 import 'diagnosis_result_card.dart';
 import 'health_api.dart';
 import 'measurement_api.dart';
+import 'reports_api.dart';
+import 'reports_panel.dart';
 import 'wifi_info.dart';
 
 void main() {
@@ -17,11 +19,13 @@ class MoovConnectApp extends StatelessWidget {
     this.healthApi,
     this.authApi,
     this.measurementApi,
+    this.reportsApi,
   });
 
   final HealthApi? healthApi;
   final AuthApi? authApi;
   final MeasurementApi? measurementApi;
+  final ReportsApi? reportsApi;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +39,7 @@ class MoovConnectApp extends StatelessWidget {
         healthApi: healthApi ?? HealthApi(),
         authApi: authApi ?? AuthApi(),
         measurementApi: measurementApi ?? MeasurementApi(),
+        reportsApi: reportsApi ?? ReportsApi(),
       ),
     );
   }
@@ -46,11 +51,13 @@ class SessionGate extends StatefulWidget {
     required this.healthApi,
     required this.authApi,
     required this.measurementApi,
+    required this.reportsApi,
   });
 
   final HealthApi healthApi;
   final AuthApi authApi;
   final MeasurementApi measurementApi;
+  final ReportsApi reportsApi;
 
   @override
   State<SessionGate> createState() => _SessionGateState();
@@ -94,6 +101,7 @@ class _SessionGateState extends State<SessionGate> {
       healthApi: widget.healthApi,
       authApi: widget.authApi,
       measurementApi: widget.measurementApi,
+      reportsApi: widget.reportsApi,
       user: _user!,
       onLoggedOut: () => setState(() => _user = null),
     );
@@ -195,6 +203,7 @@ class HomePage extends StatefulWidget {
     required this.healthApi,
     required this.authApi,
     required this.measurementApi,
+    required this.reportsApi,
     required this.user,
     required this.onLoggedOut,
   });
@@ -202,6 +211,7 @@ class HomePage extends StatefulWidget {
   final HealthApi healthApi;
   final AuthApi authApi;
   final MeasurementApi measurementApi;
+  final ReportsApi reportsApi;
   final AuthUser user;
   final VoidCallback onLoggedOut;
 
@@ -350,6 +360,23 @@ class _HomePageState extends State<HomePage> {
                 style: const TextStyle(color: Color(0xFF9B1C1C)),
               ),
             ],
+            ReportsPanel(
+              reportsApi: widget.reportsApi,
+              sessionId: _lastRun?.session.id,
+              conclusionCode: _lastRun?.diagnosis?.conclusionCode,
+              conclusionLabel: _lastRun?.diagnosis?.conclusionLabel,
+              hypotheses:
+                  _lastRun?.diagnosis?.hypotheses
+                      .map((item) => item.label)
+                      .toList() ??
+                  const [],
+              limitations:
+                  _lastRun?.diagnosis?.limitations
+                      .map((item) => item.label)
+                      .toList() ??
+                  const [],
+            ),
+            const SizedBox(height: 16),
             if (_lastRun != null) ...[
               const SizedBox(height: 12),
               Text(

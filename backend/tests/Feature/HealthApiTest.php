@@ -18,7 +18,7 @@ class HealthApiTest extends TestCase
             ->assertJsonPath('data.service', 'moov-connect-ai-api')
             ->assertJsonPath('data.database', 'ok')
             ->assertJsonPath('data.postgis', 'ok')
-            ->assertJsonPath('data.version', '0.4.0')
+            ->assertJsonPath('data.version', '0.5.0')
             ->assertJsonPath('meta.demo_mode', true)
             ->assertHeader('X-Request-Id');
 

@@ -58,5 +58,19 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('moov.measurement_session_rate_limit_per_minute', 6))
                 ->by($userId.'|'.$request->ip());
         });
+
+        RateLimiter::for('reports-create', function (Request $request) {
+            $userId = $request->user()?->id ?: 'anon';
+
+            return Limit::perHour((int) config('moov.reports_create_rate_limit_per_hour', 5))
+                ->by('reports-create|'.$userId);
+        });
+
+        RateLimiter::for('reports-comment', function (Request $request) {
+            $userId = $request->user()?->id ?: 'anon';
+
+            return Limit::perHour((int) config('moov.reports_comment_rate_limit_per_hour', 20))
+                ->by('reports-comment|'.$userId);
+        });
     }
 }

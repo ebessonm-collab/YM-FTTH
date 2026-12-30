@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** préparation Phase 5, 30 décembre 2026  
+**Dernière mise à jour :** Phase 5, 30 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -97,15 +97,18 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Élément | État |
 | --- | --- |
 | Conception des signalements | terminée | [12-conception-signalements.md](12-conception-signalements.md), 14 décisions et 4 précisions validées par Martial |
-| Création | non commencée | code volontairement non commencé |
-| Qualification | non commencée | |
-| Suivi et statuts | non commencée | |
-| Historique | non commencée | |
-| Notifications in-app | non commencée | |
-| Lecture isolée des signalements | cadrée | |
-| Feedback diagnostic | cadrée | reporté de la Phase 4, conçu dans docs/12 |
-| Liste opérateur des tests | cadrée | reportée de la Phase 4, conçue dans docs/12 |
+| Création | terminée | `POST /reports`, anti-doublon PostgreSQL, zone `non_affecte` |
+| Qualification | terminée | support, superviseur, admin ; analyste en lecture |
+| Suivi et statuts | terminée | machine à 7 statuts, réouverture unique sous 7 jours |
+| Historique | terminée | `report_events` append-only, trigger PostgreSQL |
+| Notifications in-app | terminée | table `notifications`, sans push ni e-mail |
+| Lecture isolée des signalements | terminée | 404 autre abonné, autre zone, non affecté hors rôle global |
+| Feedback diagnostic | terminée | un retour par diagnostic, `409` ensuite, aucun réentraînement |
+| Liste opérateur des tests | terminée | zone, pagination, ni nom ni e-mail |
 | Compte rendu de préparation | terminée | [comptes-rendus/phase-5-preparation.md](comptes-rendus/phase-5-preparation.md) |
+| Pièces jointes API | terminée | 5 Mo, 3 fichiers, MIME réel, magic bytes, limite concurrente, nettoyage disque |
+| Sélecteur de pièces jointes Flutter | différée | explicitement reporté à la Phase 8 ; non disponible sur mobile |
+| Compte rendu Phase 5 | terminée | [comptes-rendus/phase-5.md](comptes-rendus/phase-5.md) |
 
 Les routes de lecture isolée et les politiques existent déjà. La création et le cycle de vie restent en Phase 5.
 
@@ -139,6 +142,7 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | Prédictions expérimentales | non commencée |
 | Assistant conversationnel | non commencée |
 | Évaluation des performances | non commencée |
+| Sélecteur de pièces jointes Flutter | non commencée | différé depuis la Phase 5, décision de Martial |
 
 ## Phase 9 — Intégration et validation
 

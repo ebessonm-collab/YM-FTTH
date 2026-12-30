@@ -5,10 +5,15 @@ use App\Http\Controllers\Api\V1\AdminTestServerController;
 use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DiagnosisController;
+use App\Http\Controllers\Api\V1\FeedbackController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IsolationController;
 use App\Http\Controllers\Api\V1\MetaController;
+use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\OperatorReportController;
+use App\Http\Controllers\Api\V1\OperatorTestController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TestSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -55,10 +60,27 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/tests/{id}', [TestSessionController::class, 'show']);
             Route::post('/tests/{id}/results', [TestSessionController::class, 'storeResults']);
             Route::get('/tests/{id}/diagnosis', [DiagnosisController::class, 'show']);
+            Route::post('/tests/{id}/feedback', [FeedbackController::class, 'store']);
+            Route::get('/tests/{id}/feedback', [FeedbackController::class, 'show']);
 
-            Route::get('/reports', [IsolationController::class, 'reports']);
-            Route::get('/reports/{report}', [IsolationController::class, 'showReport']);
-            Route::get('/reports/{report}/attachments/{attachment}', [IsolationController::class, 'showAttachment']);
+            Route::get('/reports', [ReportController::class, 'index']);
+            Route::post('/reports', [ReportController::class, 'store'])
+                ->middleware('throttle:reports-create');
+            Route::get('/reports/{report}', [ReportController::class, 'show']);
+            Route::post('/reports/{report}/comments', [ReportController::class, 'comment'])
+                ->middleware('throttle:reports-comment');
+            Route::post('/reports/{report}/attachments', [ReportController::class, 'storeAttachment']);
+            Route::get('/reports/{report}/attachments/{attachment}', [ReportController::class, 'downloadAttachment']);
+            Route::post('/reports/{report}/reopen', [ReportController::class, 'reopen']);
+
+            Route::get('/operator/reports', [OperatorReportController::class, 'index']);
+            Route::patch('/operator/reports/{report}', [OperatorReportController::class, 'update']);
+            Route::post('/operator/reports/{report}/assign-zone', [OperatorReportController::class, 'assignZone']);
+            Route::get('/operator/tests', [OperatorTestController::class, 'index']);
+
+            Route::get('/notifications', [NotificationController::class, 'index']);
+            Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+
             Route::get('/zones/{zone}/published-incidents', [IsolationController::class, 'publishedIncidents']);
 
             Route::middleware('permission:users.manage')->group(function (): void {
