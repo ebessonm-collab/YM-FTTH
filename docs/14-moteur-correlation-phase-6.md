@@ -203,12 +203,23 @@ Le dashboard consomme uniquement l'API opérateur existante, avec la session coo
 - `/alerts/:id` : preuves agrégées, observations, journal `alert_events`, provenance de zone ;
 - confirmation et rejet réservés aux permissions `alerts.confirm` et `alerts.reject` ;
 - l'analyste lit seulement ;
-- une alerte simulée affiche « Simulation — données fictives » ;
-- la zone reste déclarative : « Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée » ;
+- une alerte simulée affiche « Simulation — données fictives » sur sa ligne de liste, et en bandeau de détail seulement si `is_simulated === true` ;
+- la liste n'affiche pas de bandeau global de simulation, afin de ne pas laisser croire que toutes les alertes sont fictives ;
+- `meta.demo_mode` n'est jamais utilisé pour déduire qu'une alerte est simulée ;
+- la zone reste déclarative : « Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée. » ;
 - une alerte reste un signal à qualifier, jamais un incident confirmé ;
-- les seuils restent expérimentaux.
+- les seuils restent expérimentaux ;
+- les codes API restent inchangés ; le dashboard affiche des libellés français ;
+- `sample_size` est affiché comme « Abonnés évalués » ; `distinct_subscribers` comme « Abonnés en anomalie » ;
+- les dates ISO UTC de l'API sont affichées en heure d'Abidjan (UTC).
 
 Aucun nom, e-mail ou téléphone d'abonné n'est affiché. Il n'y a pas de carte.
+
+### Décision de conception — passage simulé → réel
+
+Cette règle n'est pas appliquée dans le backend de la PR D. Elle devra l'être avant toute activation opérationnelle.
+
+Si un épisode actif change de source, de données simulées vers des données réelles ou l'inverse, l'épisode en cours doit être clos. Un nouvel épisode distinct doit alors s'ouvrir avec `status=a_qualifier`. Les deux natures de données ne doivent pas rester fusionnées dans le même épisode.
 
 ## 12. Hors périmètre
 

@@ -53,7 +53,7 @@ export type AlertEvent = {
 
 export type AlertDetail = AlertListItem & {
   reasons: string[]
-  exclusions: string[]
+  exclusions: string[] | Record<string, number>
   source_contribution: Record<string, unknown> | null
   evidence: AlertEvidence[]
   observations: AlertObservation[]

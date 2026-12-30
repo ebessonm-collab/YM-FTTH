@@ -4,12 +4,13 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AlertDetailView from '../views/AlertDetailView.vue'
 import AlertsListView from '../views/AlertsListView.vue'
 import LoginView from '../views/LoginView.vue'
+import { formatAbidjanDate } from '../alerts/labels'
 import { clearSession, login } from '../auth/session'
 
 const simulatedAlert = {
   id: '11111111-1111-4111-8111-111111111111',
   zone_id: 'zone-1',
-  zone_code: 'LOME-DEMO',
+  zone_code: 'ZONE-DEMO-NORD',
   alert_type: 'degradation_collective',
   rule_code: 'acces_collectif',
   status: 'a_qualifier',
@@ -20,8 +21,8 @@ const simulatedAlert = {
   abnormal_ratio: 0.5,
   config_version: '2026-12-30-c1',
   engine_version: '6.0.0',
-  window_started_at: '2026-12-30T10:00:00+00:00',
-  last_observed_at: '2026-12-30T10:15:00+00:00',
+  window_started_at: '2026-12-30T09:50:00+00:00',
+  last_observed_at: '2026-12-30T10:05:00+00:00',
   ended_at: null,
   is_simulated: true,
   simulation_label: 'Simulation — données fictives',
@@ -36,15 +37,38 @@ const simulatedAlert = {
 const realAlert = {
   ...simulatedAlert,
   id: '22222222-2222-4222-8222-222222222222',
+  zone_code: 'ZONE-DEMO-SUD',
+  observation_state: 'nouvelle',
+  sample_size: 10,
+  distinct_subscribers: 4,
+  abnormal_ratio: 0.4,
+  window_started_at: '2026-12-30T09:45:00+00:00',
+  last_observed_at: '2026-12-30T10:00:00+00:00',
   is_simulated: false,
   simulation_label: null,
-  observation_state: 'nouvelle',
 }
+
+const persistanteObservations = [
+  {
+    observed_at: '2026-12-30T10:00:00+00:00',
+    sample_size: 12,
+    distinct_subscribers: 6,
+    abnormal_ratio: 0.5,
+    candidate: true,
+  },
+  {
+    observed_at: '2026-12-30T10:05:00+00:00',
+    sample_size: 12,
+    distinct_subscribers: 6,
+    abnormal_ratio: 0.5,
+    candidate: true,
+  },
+]
 
 const detailPayload = {
   ...simulatedAlert,
-  reasons: ['seuil_abonnes_atteint'],
-  exclusions: ['signalement_wifi_exclu'],
+  reasons: ['seuils_atteints'],
+  exclusions: { signalement_wifi_exclu: 1 },
   source_contribution: { technical: 4, reports: 2 },
   evidence: [
     {
@@ -58,20 +82,14 @@ const detailPayload = {
         report_signal_count: 2,
         config_version: '2026-12-30-c1',
         engine_version: '6.0.0',
+        window_started_at: '2026-12-30T09:50:00+00:00',
+        window_ended_at: '2026-12-30T10:05:00+00:00',
         zone_limit: 'zone_declaree_profil',
         subscriber_email: 'hidden.subscriber@example.test',
       },
     },
   ],
-  observations: [
-    {
-      observed_at: '2026-12-30T10:15:00+00:00',
-      sample_size: 12,
-      distinct_subscribers: 6,
-      abnormal_ratio: 0.5,
-      candidate: true,
-    },
-  ],
+  observations: persistanteObservations,
   comments: [],
   events: [
     {
@@ -79,6 +97,50 @@ const detailPayload = {
       from_status: null,
       to_status: 'a_qualifier',
       created_at: '2026-12-30T10:00:00+00:00',
+    },
+    {
+      event_type: 'episode_persisted',
+      from_status: 'a_qualifier',
+      to_status: 'a_qualifier',
+      created_at: '2026-12-30T10:05:00+00:00',
+    },
+  ],
+}
+
+const realDetailPayload = {
+  ...detailPayload,
+  ...realAlert,
+  observations: [
+    {
+      observed_at: '2026-12-30T10:00:00+00:00',
+      sample_size: 10,
+      distinct_subscribers: 4,
+      abnormal_ratio: 0.4,
+      candidate: true,
+    },
+  ],
+  events: [
+    {
+      event_type: 'episode_opened',
+      from_status: null,
+      to_status: 'a_qualifier',
+      created_at: '2026-12-30T10:00:00+00:00',
+    },
+  ],
+  evidence: [
+    {
+      id: 'ev-2',
+      evidence_type: 'agregat_zone',
+      payload: {
+        sample_size: 10,
+        distinct_subscribers: 4,
+        abnormal_ratio: 0.4,
+        technical_signal_count: 4,
+        report_signal_count: 0,
+        config_version: '2026-12-30-c1',
+        engine_version: '6.0.0',
+        zone_limit: 'zone_declaree_profil',
+      },
     },
   ],
 }
@@ -107,7 +169,7 @@ function jsonResponse(ok: boolean, status: number, body: unknown) {
   }
 }
 
-async function loginAs(role: RoleName): Promise<void> {
+async function loginWithPermissions(permissions: string[], roles: string[] = ['support_agent']): Promise<void> {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -126,8 +188,8 @@ async function loginAs(role: RoleName): Promise<void> {
               account_kind: 'demo',
               status: 'active',
               email_verified: true,
-              roles: [role],
-              permissions: rolePermissions[role],
+              roles,
+              permissions,
               is_simulated: true,
               simulation_label: 'compte_demonstration',
             },
@@ -141,6 +203,10 @@ async function loginAs(role: RoleName): Promise<void> {
     }),
   )
   await login('operateur.demo@example.test', 'DemoLocalOnly-2026!')
+}
+
+async function loginAs(role: RoleName): Promise<void> {
+  await loginWithPermissions(rolePermissions[role], [role])
 }
 
 function makeRouter() {
@@ -161,7 +227,7 @@ describe('Dashboard alertes', () => {
     localStorage.clear()
   })
 
-  it('affiche la liste, le bandeau de simulation et la zone déclarée', async () => {
+  it('affiche la liste en français, les indicateurs distincts et la zone déclarée', async () => {
     await loginAs('analyst')
     vi.stubGlobal(
       'fetch',
@@ -184,37 +250,44 @@ describe('Dashboard alertes', () => {
     await router.push('/alerts')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('LOME-DEMO')
-    expect(wrapper.text()).toContain('active')
-    expect(wrapper.text()).toContain('persistante')
-    expect(wrapper.text()).toContain('a_qualifier')
+    expect(wrapper.text()).toContain('ZONE-DEMO-NORD')
+    expect(wrapper.text()).toContain('En cours')
+    expect(wrapper.text()).toContain('Anomalie persistante')
+    expect(wrapper.text()).toContain('À qualifier')
+    expect(wrapper.text()).toContain('Abonnés évalués')
+    expect(wrapper.text()).toContain('Abonnés en anomalie')
+    expect(wrapper.text()).toContain('Proportion anormale')
+    expect(wrapper.text()).toContain('12')
     expect(wrapper.text()).toContain('6')
     expect(wrapper.text()).toContain('50 %')
-    expect(wrapper.text()).toContain('2026-12-30-c1')
-    expect(wrapper.get('[data-testid="simulation-banner"]').text()).toContain(
+    expect(wrapper.text()).toContain(formatAbidjanDate(simulatedAlert.last_observed_at))
+    expect(wrapper.text()).toContain("heure d'Abidjan (UTC)")
+    expect(wrapper.find('[data-testid="simulation-banner"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="simulation-label"]').text()).toContain(
       'Simulation — données fictives',
     )
     expect(wrapper.text()).toContain(
-      "Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée",
+      "Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée.",
     )
     expect(wrapper.text()).toContain('Une alerte est un signal à qualifier, pas un incident confirmé.')
-    expect(wrapper.text()).toContain('Ce ne sont pas des valeurs officielles de Moov Africa.')
+    expect(wrapper.text()).toContain('Les seuils affichés sont expérimentaux.')
     expect(wrapper.text()).not.toContain('Afi Demo')
     expect(wrapper.text()).not.toContain('afi.abonne@example.test')
     expect(wrapper.text()).not.toContain('+22890000000')
     expect(wrapper.text().toLowerCase()).not.toContain('carte')
     expect(wrapper.html()).not.toContain('leaflet')
+    expect(wrapper.text().toLowerCase()).not.toContain('coupure de fibre')
     expect(localStorage.getItem('token')).toBeNull()
   })
 
-  it('masque le bandeau de simulation pour une alerte réelle', async () => {
+  it('n’affiche pas de bandeau global sur une liste mixte réelle et simulée', async () => {
     await loginAs('analyst')
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
         jsonResponse(true, 200, {
-          data: [realAlert],
-          meta: { request_id: 'alerts-real', demo_mode: false },
+          data: [realAlert, simulatedAlert],
+          meta: { request_id: 'alerts-mixed', demo_mode: true },
         }),
       ),
     )
@@ -224,10 +297,36 @@ describe('Dashboard alertes', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="simulation-banner"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('nouvelle')
+    const simulatedRow = wrapper.get(`[data-testid="alert-row-${simulatedAlert.id}"]`)
+    const realRow = wrapper.get(`[data-testid="alert-row-${realAlert.id}"]`)
+    expect(simulatedRow.text()).toContain('Simulation — données fictives')
+    expect(realRow.text()).not.toContain('Simulation — données fictives')
+    expect(realRow.text()).toContain('Nouvelle observation')
+    expect(realRow.text()).toContain('40 %')
     expect(wrapper.text()).toContain(
-      "Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée",
+      "Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée.",
     )
+  })
+
+  it('masque toute mention de simulation pour une alerte réelle même si demo_mode est vrai', async () => {
+    await loginAs('analyst')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: [realAlert],
+          meta: { request_id: 'alerts-real', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    const wrapper = mount(AlertsListView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="simulation-banner"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="simulation-label"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Simulation — données fictives')
   })
 
   it('affiche le détail agrégé sans identité d’abonné', async () => {
@@ -257,10 +356,14 @@ describe('Dashboard alertes', () => {
     expect(wrapper.get('[data-testid="simulation-banner"]').text()).toContain(
       'Simulation — données fictives',
     )
-    expect(wrapper.text()).toContain('zone_declaree_profil')
-    expect(wrapper.text()).toContain('sample_size : 12')
-    expect(wrapper.text()).toContain('episode_opened')
-    expect(wrapper.text()).toContain('candidate')
+    expect(wrapper.text()).toContain('Zone déclarée dans le profil')
+    expect(wrapper.text()).toContain('Abonnés évalués : 12')
+    expect(wrapper.text()).toContain('Abonnés en anomalie : 6')
+    expect(wrapper.text()).toContain('Proportion anormale : 50 %')
+    expect(wrapper.text()).toContain('Épisode ouvert')
+    expect(wrapper.text()).toContain('Anomalie persistante')
+    expect(wrapper.text()).toContain('observation positive')
+    expect(wrapper.text()).toContain(formatAbidjanDate('2026-12-30T10:05:00+00:00'))
     expect(wrapper.text()).not.toContain('Afi Demo')
     expect(wrapper.text()).not.toContain('afi.abonne@example.test')
     expect(wrapper.text()).not.toContain('hidden.subscriber@example.test')
@@ -268,6 +371,8 @@ describe('Dashboard alertes', () => {
     expect(wrapper.find('[data-testid="confirm-alert"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="reject-alert"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Lecture seule pour ce rôle')
+    expect(detailPayload.observations).toHaveLength(2)
+    expect(detailPayload.observations.every((item) => item.candidate)).toBe(true)
   })
 
   it('masque le bandeau de simulation sur le détail d’une alerte réelle', async () => {
@@ -276,8 +381,8 @@ describe('Dashboard alertes', () => {
       'fetch',
       vi.fn(async () =>
         jsonResponse(true, 200, {
-          data: { ...detailPayload, ...realAlert, is_simulated: false, simulation_label: null },
-          meta: { request_id: 'alert-real', demo_mode: false },
+          data: realDetailPayload,
+          meta: { request_id: 'alert-real', demo_mode: true },
         }),
       ),
     )
@@ -289,9 +394,14 @@ describe('Dashboard alertes', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="simulation-banner"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Simulation — données fictives')
     expect(wrapper.text()).toContain(
-      "Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée",
+      "Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée.",
     )
+    expect(wrapper.text()).toContain('Nouvelle observation')
+    expect(wrapper.text()).toContain('Abonnés évalués : 10')
+    expect(wrapper.text()).toContain('Abonnés en anomalie : 4')
+    expect(wrapper.text()).toContain('Proportion anormale : 40 %')
   })
 
   it.each(['support_agent', 'supervisor', 'administrator'] as RoleName[])(
@@ -318,6 +428,73 @@ describe('Dashboard alertes', () => {
       expect(wrapper.find('[data-testid="reject-alert"]').exists()).toBe(true)
     },
   )
+
+  it('affiche seulement Confirmer si seule alerts.confirm est présente', async () => {
+    await loginWithPermissions(['operator.access', 'alerts.read', 'alerts.read.zone', 'alerts.confirm'])
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: detailPayload,
+          meta: { request_id: 'alert-confirm-only', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="confirm-alert"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="reject-alert"]').exists()).toBe(false)
+  })
+
+  it('affiche seulement Rejeter si seule alerts.reject est présente', async () => {
+    await loginWithPermissions(['operator.access', 'alerts.read', 'alerts.read.zone', 'alerts.reject'])
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: detailPayload,
+          meta: { request_id: 'alert-reject-only', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="confirm-alert"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="reject-alert"]').exists()).toBe(true)
+  })
+
+  it('masque toute action si aucune permission de qualification n’est présente', async () => {
+    await loginWithPermissions(['operator.access', 'alerts.read', 'alerts.read.zone'])
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(true, 200, {
+          data: detailPayload,
+          meta: { request_id: 'alert-no-qualify', demo_mode: true },
+        }),
+      ),
+    )
+
+    const router = makeRouter()
+    await router.push(`/alerts/${simulatedAlert.id}`)
+    await router.isReady()
+    const wrapper = mount(AlertDetailView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="confirm-alert"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="reject-alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Lecture seule pour ce rôle')
+  })
 
   it('bloque un rejet sans motif côté interface', async () => {
     await loginAs('support_agent')
@@ -406,5 +583,11 @@ describe('Dashboard alertes', () => {
 
     expect(wrapper.text()).toContain('Erreur 404')
     expect(wrapper.text()).toContain('Cette ressource est introuvable.')
+  })
+
+  it('gère une date nulle ou invalide sans inventer d’horaire', () => {
+    expect(formatAbidjanDate(null)).toBe('non disponible')
+    expect(formatAbidjanDate('pas-une-date')).toBe('date invalide')
+    expect(formatAbidjanDate('2026-12-30T10:05:00+00:00')).toContain("heure d'Abidjan (UTC)")
   })
 })

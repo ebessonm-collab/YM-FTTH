@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { describeApiError } from '../api/client'
 import { fetchOperatorAlerts, type AlertListItem } from '../api/alerts'
+import {
+  episodeLabel,
+  formatAbidjanDate,
+  formatCount,
+  formatRatio,
+  observationLabel,
+  statusLabel,
+} from '../alerts/labels'
 import AlertNotices from '../components/AlertNotices.vue'
 import { canReadAlerts } from '../auth/alertAccess'
 import { getCurrentUser, logout } from '../auth/session'
@@ -13,14 +21,6 @@ const alerts = ref<AlertListItem[]>([])
 const loading = ref(true)
 const errorMessage = ref('')
 const statusFilter = ref('')
-const hasSimulatedAlert = computed(() => alerts.value.some((item) => item.is_simulated))
-
-function formatRatio(value: number | null): string {
-  if (value === null) {
-    return 'non disponible'
-  }
-  return `${Math.round(value * 1000) / 10} %`
-}
 
 async function loadAlerts(): Promise<void> {
   if (!canReadAlerts(user)) {
@@ -53,7 +53,7 @@ onMounted(() => {
 
 <template>
   <main class="page">
-    <AlertNotices :simulated="hasSimulatedAlert" />
+    <AlertNotices :simulated="false" />
 
     <header class="header">
       <div>
@@ -71,9 +71,9 @@ onMounted(() => {
         Filtrer par statut de qualification
         <select v-model="statusFilter" data-testid="status-filter" @change="loadAlerts">
           <option value="">Tous</option>
-          <option value="a_qualifier">a_qualifier</option>
-          <option value="confirmee">confirmee</option>
-          <option value="rejetee">rejetee</option>
+          <option value="a_qualifier">À qualifier</option>
+          <option value="confirmee">Confirmée</option>
+          <option value="rejetee">Rejetée</option>
         </select>
       </label>
       <button type="button" @click="loadAlerts">Actualiser</button>
@@ -90,27 +90,35 @@ onMounted(() => {
             <th>Épisode</th>
             <th>Observation</th>
             <th>Qualification</th>
-            <th>Abonnés distincts</th>
-            <th>Ratio</th>
+            <th>Abonnés évalués</th>
+            <th>Abonnés en anomalie</th>
+            <th>Proportion anormale</th>
             <th>Fenêtre</th>
             <th>Dernière observation</th>
             <th>Config</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in alerts" :key="item.id">
+          <tr v-for="item in alerts" :key="item.id" :data-testid="`alert-row-${item.id}`">
             <td>
               <RouterLink :to="`/alerts/${item.id}`">{{ item.zone_code ?? item.zone_id ?? 'zone inconnue' }}</RouterLink>
-              <span v-if="item.is_simulated" class="sim-tag">Simulation — données fictives</span>
+              <span
+                v-if="item.is_simulated === true"
+                class="sim-tag"
+                data-testid="simulation-label"
+              >
+                Simulation — données fictives
+              </span>
             </td>
-            <td>{{ item.episode_state }}</td>
-            <td>{{ item.observation_state }}</td>
-            <td>{{ item.status }}</td>
-            <td>{{ item.distinct_subscribers ?? '—' }}</td>
+            <td>{{ episodeLabel(item.episode_state) }}</td>
+            <td>{{ observationLabel(item.observation_state) }}</td>
+            <td>{{ statusLabel(item.status) }}</td>
+            <td>{{ formatCount(item.sample_size) }}</td>
+            <td>{{ formatCount(item.distinct_subscribers) }}</td>
             <td>{{ formatRatio(item.abnormal_ratio) }}</td>
-            <td>{{ item.window_started_at ?? '—' }}</td>
-            <td>{{ item.last_observed_at ?? '—' }}</td>
-            <td>{{ item.config_version ?? '—' }}</td>
+            <td>{{ formatAbidjanDate(item.window_started_at) }}</td>
+            <td>{{ formatAbidjanDate(item.last_observed_at) }}</td>
+            <td>{{ item.config_version ?? 'non disponible' }}</td>
           </tr>
         </tbody>
       </table>
@@ -120,7 +128,7 @@ onMounted(() => {
 
 <style scoped>
 .page {
-  max-width: 1100px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 32px 20px 48px;
   font-family: Georgia, 'Times New Roman', serif;

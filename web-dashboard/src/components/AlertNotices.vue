@@ -1,7 +1,10 @@
 <script setup lang="ts">
-defineProps<{
-  simulated: boolean
-}>()
+withDefaults(
+  defineProps<{
+    simulated?: boolean
+  }>(),
+  { simulated: false },
+)
 </script>
 
 <template>
@@ -9,13 +12,16 @@ defineProps<{
     Simulation — données fictives
   </p>
   <p class="banner zone" data-testid="zone-notice">
-    Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée
+    Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée.
   </p>
   <p class="banner disclaimer" data-testid="alert-disclaimer">
     Une alerte est un signal à qualifier, pas un incident confirmé.
   </p>
   <p class="banner thresholds" data-testid="threshold-notice">
     Les seuils affichés sont expérimentaux. Ce ne sont pas des valeurs officielles de Moov Africa.
+  </p>
+  <p class="banner timezone" data-testid="timezone-notice">
+    Les dates sont affichées en heure d'Abidjan (UTC).
   </p>
 </template>
 
@@ -33,7 +39,8 @@ defineProps<{
 }
 .zone,
 .disclaimer,
-.thresholds {
+.thresholds,
+.timezone {
   background: #eef4fb;
   border: 1px solid #c5d4e6;
 }

@@ -8,6 +8,19 @@ import {
   rejectOperatorAlert,
   type AlertDetail,
 } from '../api/alerts'
+import {
+  episodeLabel,
+  eventLabel,
+  evidenceLabel,
+  formatAbidjanDate,
+  formatCount,
+  formatEvidenceValue,
+  formatExclusions,
+  formatRatio,
+  observationLabel,
+  reasonLabel,
+  statusLabel,
+} from '../alerts/labels'
 import AlertNotices from '../components/AlertNotices.vue'
 import { canConfirmAlerts, canReadAlerts, canRejectAlerts } from '../auth/alertAccess'
 import { getCurrentUser, logout } from '../auth/session'
@@ -31,6 +44,7 @@ const canReject = computed(
   () => canRejectAlerts(user) && alert.value?.status === 'a_qualifier',
 )
 const canQualify = computed(() => canConfirm.value || canReject.value)
+const isSimulated = computed(() => alert.value?.is_simulated === true)
 
 const evidenceRows = computed(() => {
   const payload = alert.value?.evidence[0]?.payload ?? {}
@@ -48,25 +62,14 @@ const evidenceRows = computed(() => {
   ]
   return keys
     .filter((key) => payload[key] !== undefined)
-    .map((key) => ({ key, value: formatValue(payload[key]) }))
+    .map((key) => ({
+      key,
+      label: evidenceLabel(key),
+      value: formatEvidenceValue(key, payload[key]),
+    }))
 })
 
-function formatValue(value: unknown): string {
-  if (value === null || value === undefined) {
-    return '—'
-  }
-  if (typeof value === 'object') {
-    return JSON.stringify(value)
-  }
-  return String(value)
-}
-
-function formatRatio(value: number | null | undefined): string {
-  if (value === null || value === undefined) {
-    return 'non disponible'
-  }
-  return `${Math.round(value * 1000) / 10} %`
-}
+const exclusionLabels = computed(() => formatExclusions(alert.value?.exclusions))
 
 async function loadAlert(): Promise<void> {
   if (!canReadAlerts(user)) {
@@ -137,7 +140,7 @@ onMounted(() => {
 
 <template>
   <main class="page">
-    <AlertNotices :simulated="Boolean(alert?.is_simulated)" />
+    <AlertNotices :simulated="isSimulated" />
 
     <header class="header">
       <div>
@@ -163,35 +166,39 @@ onMounted(() => {
           </div>
           <div>
             <dt>Provenance de zone</dt>
-            <dd>{{ alert.zone_limit }} — {{ alert.zone_limit_label }}</dd>
+            <dd>{{ reasonLabel(alert.zone_limit) }} — {{ alert.zone_limit_label }}</dd>
           </div>
           <div>
             <dt>Épisode</dt>
-            <dd>{{ alert.episode_state }}</dd>
+            <dd>{{ episodeLabel(alert.episode_state) }}</dd>
           </div>
           <div>
             <dt>Observation</dt>
-            <dd>{{ alert.observation_state }}</dd>
+            <dd>{{ observationLabel(alert.observation_state) }}</dd>
           </div>
           <div>
             <dt>Qualification</dt>
-            <dd>{{ alert.status }}</dd>
+            <dd>{{ statusLabel(alert.status) }}</dd>
           </div>
           <div>
-            <dt>Abonnés distincts</dt>
-            <dd>{{ alert.distinct_subscribers ?? '—' }}</dd>
+            <dt>Abonnés évalués</dt>
+            <dd>{{ formatCount(alert.sample_size) }}</dd>
           </div>
           <div>
-            <dt>Ratio</dt>
+            <dt>Abonnés en anomalie</dt>
+            <dd>{{ formatCount(alert.distinct_subscribers) }}</dd>
+          </div>
+          <div>
+            <dt>Proportion anormale</dt>
             <dd>{{ formatRatio(alert.abnormal_ratio) }}</dd>
           </div>
           <div>
             <dt>Version de configuration</dt>
-            <dd>{{ alert.config_version ?? '—' }}</dd>
+            <dd>{{ alert.config_version ?? 'non disponible' }}</dd>
           </div>
           <div>
             <dt>Dernière observation</dt>
-            <dd>{{ alert.last_observed_at ?? '—' }}</dd>
+            <dd>{{ formatAbidjanDate(alert.last_observed_at) }}</dd>
           </div>
         </dl>
       </section>
@@ -200,20 +207,24 @@ onMounted(() => {
         <h2>Preuves agrégées</h2>
         <p>Uniquement des totaux de zone. Aucune identité d’abonné n’est affichée.</p>
         <ul v-if="evidenceRows.length">
-          <li v-for="row in evidenceRows" :key="row.key">{{ row.key }} : {{ row.value }}</li>
+          <li v-for="row in evidenceRows" :key="row.key">{{ row.label }} : {{ row.value }}</li>
         </ul>
         <p v-else>Aucune preuve agrégée.</p>
-        <p v-if="alert.reasons.length">Raisons : {{ alert.reasons.join(', ') }}</p>
-        <p v-if="alert.exclusions.length">Exclusions : {{ alert.exclusions.join(', ') }}</p>
+        <p v-if="alert.reasons.length">
+          Raisons : {{ alert.reasons.map((item) => reasonLabel(item)).join(', ') }}
+        </p>
+        <p v-if="exclusionLabels.length">Exclusions : {{ exclusionLabels.join(', ') }}</p>
       </section>
 
       <section class="card">
         <h2>Observations</h2>
         <ul>
           <li v-for="item in alert.observations" :key="item.observed_at ?? 'obs'">
-            {{ item.observed_at ?? '—' }} — échantillon {{ item.sample_size ?? '—' }} —
-            {{ item.distinct_subscribers ?? '—' }} abonnés — {{ formatRatio(item.abnormal_ratio) }} —
-            {{ item.candidate ? 'candidate' : 'non candidate' }}
+            {{ formatAbidjanDate(item.observed_at) }} —
+            {{ formatCount(item.sample_size) }} abonnés évalués —
+            {{ formatCount(item.distinct_subscribers) }} abonnés en anomalie —
+            {{ formatRatio(item.abnormal_ratio) }} —
+            {{ item.candidate ? 'observation positive' : 'observation négative' }}
           </li>
         </ul>
       </section>
@@ -222,8 +233,9 @@ onMounted(() => {
         <h2>Journal des événements</h2>
         <ul>
           <li v-for="item in alert.events" :key="`${item.event_type}-${item.created_at}`">
-            {{ item.created_at ?? '—' }} — {{ item.event_type }} —
-            {{ item.from_status ?? '—' }} → {{ item.to_status ?? '—' }}
+            {{ formatAbidjanDate(item.created_at) }} — {{ eventLabel(item.event_type) }} —
+            {{ item.from_status ? statusLabel(item.from_status) : '—' }} →
+            {{ item.to_status ? statusLabel(item.to_status) : '—' }}
           </li>
         </ul>
       </section>
@@ -243,7 +255,7 @@ onMounted(() => {
             Commentaire facultatif
             <textarea v-model="comment" rows="2"></textarea>
           </label>
-          <label>
+          <label v-if="canReject">
             Motif de rejet
             <textarea v-model="reason" rows="2" data-testid="reject-reason"></textarea>
           </label>
