@@ -92,6 +92,77 @@ class AlertCorrelationTest extends TestCase
         $this->assertSame('a_qualifier', $alert->status);
     }
 
+    public function test_interrupted_anomaly_keeps_episode_nouvelle_until_next_consecutive_positive(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4);
+        $this->evaluate();
+        $alert = Alert::query()->firstOrFail();
+        $this->assertSame('nouvelle', $alert->observation_state);
+
+        $this->evaluate($this->evaluatedAt->addMinutes(16));
+        $this->assertSame('active', $alert->fresh()->episode_state);
+        $this->assertSame('nouvelle', $alert->fresh()->observation_state);
+
+        $resumeAt = $this->evaluatedAt->addMinutes(21);
+        $this->seedMeasuredSubscribers(10, 4, finishedAt: $resumeAt->subMinutes(3));
+        $this->evaluate($resumeAt);
+
+        $alert->refresh();
+        $this->assertSame(1, Alert::query()->count());
+        $this->assertSame('active', $alert->episode_state);
+        $this->assertSame('nouvelle', $alert->observation_state);
+        $this->assertSame('a_qualifier', $alert->status);
+
+        $this->evaluate($resumeAt->addMinutes(5));
+        $alert->refresh();
+        $this->assertSame('persistante', $alert->observation_state);
+        $this->assertSame('a_qualifier', $alert->status);
+    }
+
+    public function test_two_consecutive_misses_end_the_episode_as_disparue(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4);
+        $this->evaluate();
+        $alert = Alert::query()->firstOrFail();
+
+        $this->evaluate($this->evaluatedAt->addMinutes(16));
+        $this->assertSame('active', $alert->fresh()->episode_state);
+
+        $this->evaluate($this->evaluatedAt->addMinutes(21));
+        $alert->refresh();
+        $this->assertSame('ended', $alert->episode_state);
+        $this->assertSame('disparue', $alert->observation_state);
+        $this->assertSame('a_qualifier', $alert->status);
+    }
+
+    public function test_new_anomaly_after_disappearance_opens_a_distinct_episode(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4);
+        $this->evaluate();
+        $firstId = Alert::query()->value('id');
+        $this->evaluate($this->evaluatedAt->addMinutes(16));
+        $this->evaluate($this->evaluatedAt->addMinutes(21));
+
+        $later = $this->evaluatedAt->addMinutes(30);
+        $this->seedMeasuredSubscribers(10, 4, finishedAt: $later->subMinutes(3));
+        $this->evaluate($later);
+
+        $this->assertSame(2, Alert::query()->count());
+        $this->assertNotSame($firstId, Alert::query()->where('episode_state', 'active')->value('id'));
+        $this->assertSame('nouvelle', Alert::query()->where('episode_state', 'active')->value('observation_state'));
+    }
+
+    public function test_manual_correlation_command_runs_when_scheduler_is_disabled(): void
+    {
+        config(['correlation.scheduler_enabled' => false]);
+        $this->seedMeasuredSubscribers(10, 4);
+        $this->evaluate();
+
+        $this->assertSame(1, Alert::query()->count());
+        $this->assertSame('a_qualifier', Alert::query()->value('status'));
+        $this->assertSame(0, Incident::query()->count());
+    }
+
     public function test_disappearance_closes_episode_then_new_anomaly_opens_a_distinct_episode(): void
     {
         $this->seedMeasuredSubscribers(10, 4);

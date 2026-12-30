@@ -118,12 +118,9 @@ class AlertEpisodeService
     private function refreshEpisode(Alert $alert, ZoneEvaluationResult $result, CarbonImmutable $evaluatedAt): Alert
     {
         $this->recordObservation($alert, $result, $evaluatedAt, true);
-        $candidateCount = AlertObservation::query()
-            ->where('alert_id', $alert->id)
-            ->where('payload->candidate', true)
-            ->count();
+        $consecutiveCandidates = $this->trailingStreak($alert, true);
         $persistence = (int) CorrelationSettings::current()['persistence_min_observations'];
-        $observationState = $candidateCount >= $persistence ? 'persistante' : 'nouvelle';
+        $observationState = $consecutiveCandidates >= $persistence ? 'persistante' : 'nouvelle';
         $previous = $alert->observation_state;
 
         $alert->forceFill([
@@ -154,7 +151,7 @@ class AlertEpisodeService
     private function registerMiss(Alert $alert, ZoneEvaluationResult $result, CarbonImmutable $evaluatedAt): Alert
     {
         $this->recordObservation($alert, $result, $evaluatedAt, false);
-        $misses = $this->trailingMisses($alert);
+        $misses = $this->trailingStreak($alert, false);
         $needed = (int) CorrelationSettings::current()['disappearance_missed_evaluations'];
 
         $alert->forceFill([
@@ -180,22 +177,23 @@ class AlertEpisodeService
         return $alert->fresh(['observations', 'evidence', 'events']);
     }
 
-    private function trailingMisses(Alert $alert): int
+    private function trailingStreak(Alert $alert, bool $candidate): int
     {
         $observations = AlertObservation::query()
             ->where('alert_id', $alert->id)
             ->orderByDesc('observed_at')
             ->get();
 
-        $misses = 0;
+        $count = 0;
         foreach ($observations as $observation) {
-            if (($observation->payload['candidate'] ?? false) === true) {
+            $isCandidate = ($observation->payload['candidate'] ?? false) === true;
+            if ($isCandidate !== $candidate) {
                 break;
             }
-            $misses++;
+            $count++;
         }
 
-        return $misses;
+        return $count;
     }
 
     private function recordObservation(Alert $alert, ZoneEvaluationResult $result, CarbonImmutable $evaluatedAt, bool $candidate): void

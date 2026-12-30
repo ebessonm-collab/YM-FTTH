@@ -7,8 +7,8 @@ Ajouter le job d'évaluation, la persistance des épisodes candidats, l'API opé
 ## 2. Travail effectué
 
 - Commande `correlation:evaluate` et job `CorrelateZoneWindowJob`.
-- Planification Laravel selon `evaluation_interval_minutes`.
-- Épisodes : nouvelle, persistante, disparue, nouvel épisode après clôture.
+- Planification Laravel selon `evaluation_interval_minutes`, désactivée par défaut (`CORRELATION_SCHEDULER_ENABLED=false`).
+- Épisodes : nouvelle, persistante seulement après observations positives consécutives, disparue, nouvel épisode après clôture.
 - Idempotence et verrou concurrent.
 - Routes opérateur de lecture, confirmation et rejet.
 - Journal `alert_events` append-only et `AuditLogger`.
@@ -35,7 +35,8 @@ npm run build
 
 ## 6. Résultats
 
-- `php artisan test` : 183 tests, 905 assertions, tous verts.
+- `php artisan test` : 190 tests, 931 assertions, tous verts.
+- migrations PostgreSQL/PostGIS : `migrate:fresh` vert.
 - `go test ./...` : vert.
 - `flutter analyze` : aucun problème.
 - `flutter test` : 7 tests verts.
@@ -43,11 +44,11 @@ npm run build
 
 ## 7. Problèmes
 
-Aucun job ni route d'alerte n'existait après la PR B.
+La persistance comptait toutes les observations positives de l'épisode. Le planificateur était inscrit sans activation explicite.
 
 ## 8. Solutions
 
-Persistance séparée du moteur PR B. Qualification humaine obligatoire. Confirmation distincte d'un incident.
+Persistance séparée du moteur PR B. Qualification humaine obligatoire. Confirmation distincte d'un incident. Persistance limitée aux observations positives consécutives. Planificateur désactivé par défaut.
 
 ## 9. Limites
 

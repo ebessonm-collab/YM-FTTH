@@ -173,14 +173,19 @@ Aucun nom, e-mail, téléphone, identifiant d'abonné ou description libre n'y f
 
 ## 10. PR C — épisodes, job et qualification
 
-Le job `CorrelateZoneWindowJob` et la commande `correlation:evaluate` appellent le moteur sans le réécrire. La planification lit `evaluation_interval_minutes` en base.
+Le job `CorrelateZoneWindowJob` et la commande `correlation:evaluate` appellent le moteur sans le réécrire. L'exécution manuelle reste toujours possible.
+
+Le planificateur automatique est désactivé par défaut (`CORRELATION_SCHEDULER_ENABLED=false`). Il ne s'inscrit que si cette variable vaut `true`. L'intervalle lu en base reste 5 minutes par défaut. `withoutOverlapping()` reste actif.
 
 Une alerte est un épisode :
 
-- nouvelle anomalie : `status=a_qualifier`, `observation_state=nouvelle` ;
-- persistance après `persistence_min_observations` : même épisode, `persistante` ;
-- disparition après `disappearance_missed_evaluations` : `disparue`, `episode_state=ended` ;
+- première observation positive : `status=a_qualifier`, `observation_state=nouvelle` ;
+- observations positives **consécutives** les plus récentes atteignant `persistence_min_observations` : même épisode, `persistante` ;
+- une observation négative interrompt la séquence positive ; l'épisode reste `nouvelle` tant que deux positives consécutives ne sont pas revenues ;
+- disparition après `disappearance_missed_evaluations` évaluations négatives consécutives : `disparue`, `episode_state=ended` ;
 - nouvelle anomalie ensuite : nouvel épisode distinct.
+
+La qualification humaine (`a_qualifier`, `confirmee`, `rejetee`) reste indépendante de l'état d'observation.
 
 Idempotence : verrou transactionnel, index unique partiel des épisodes actifs, unicité `(alert_id, observed_at)`. Rejouer la même évaluation ne crée rien. Deux jobs concurrents n'ouvrent qu'un épisode actif.
 
