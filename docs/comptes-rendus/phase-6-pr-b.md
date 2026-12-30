@@ -2,7 +2,7 @@
 
 ## 1. Objectif
 
-Implémenter le moteur déterministe de corrélation collective, sans job, sans écriture d'alerte, sans route et sans incident.
+Implémenter le moteur déterministe de corrélation collective, sans job, sans écriture d'alerte, sans route et sans incident. Puis corriger la provenance de zone, l'immutabilité de session et l'admissibilité des signalements.
 
 ## 2. Travail effectué
 
@@ -12,8 +12,9 @@ Implémenter le moteur déterministe de corrélation collective, sans job, sans 
 - Fenêtre UTC inclusive `[T − 15 min, T]`.
 - Déduplication des abonnés.
 - Exclusion des serveurs `unknown`, `unavailable`, `degraded`.
-- Exclusion Wi-Fi seul et catégorie `autre` comme anomalie d'accès.
-- Correction minimale de provenance : `test_sessions.zone_source`.
+- Colonne `test_sessions.zone_source` : `profile`, `client`, `none`.
+- `storeResults()` ne modifie plus la zone initiale ; `zone_id` y est ignoré.
+- Signalements `wifi` et `autre` exclus de `sample_size`, `distinct_subscribers` et `abnormal_ratio`.
 - Documentation `docs/14-moteur-correlation-phase-6.md`.
 
 ## 3. Fichiers concernés
@@ -33,11 +34,11 @@ npm run build
 
 ## 5. Tests
 
-Les 20 scénarios demandés, plus diagnostic inconclusif, déterminisme, provenance de zone, absence d'effet de bord.
+Scénarios de corrélation, provenance de zone, immutabilité après `storeResults()`, exclusion Wi-Fi / `autre`, texte libre, absence d'effet de bord.
 
 ## 6. Résultats
 
-- `php artisan test` : 152 tests, 785 assertions, tous verts.
+- `php artisan test` : 166 tests, 841 assertions, tous verts.
 - `go test ./...` : vert.
 - `flutter analyze` : aucun problème.
 - `flutter test` : 7 tests verts.
@@ -45,11 +46,13 @@ Les 20 scénarios demandés, plus diagnostic inconclusif, déterminisme, provena
 
 ## 7. Problèmes
 
-La zone d'une session pouvait venir du client, y compris à l'enregistrement des résultats. Une zone non nulle n'était donc pas une preuve de fiabilité.
+- `storeResults()` pouvait encore remplacer la zone initiale.
+- Les signalements Wi-Fi et `autre` entraient encore dans `sample_size`.
+- `profile` pouvait être lu comme une localisation certifiée.
 
 ## 8. Solutions
 
-Enregistrement de `zone_source`. Seule une zone copiée du profil serveur est fiable pour une session. Un signalement n'est fiable que s'il est affecté par un opérateur, hérité d'une session fiable, ou aligné sur le profil sans session.
+Zone figée à la création. `zone_id` ignoré à la réception des résultats. `profile` documenté comme zone déclarative copiée par le serveur. Sessions historiques sans provenance toujours exclues. Catégories `wifi` et `autre` exclues du calcul. `qualified_category` opérateur conservée. Texte libre jamais lu.
 
 ## 9. Limites
 

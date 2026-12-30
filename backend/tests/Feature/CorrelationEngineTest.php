@@ -163,8 +163,10 @@ class CorrelationEngineTest extends TestCase
 
         $result = $this->evaluate();
 
-        $this->assertSame(11, $result->sampleSize);
+        $this->assertSame(10, $result->sampleSize);
         $this->assertSame(0, $result->distinctSubscribers);
+        $this->assertSame(0, $result->reportSignalCount);
+        $this->assertSame(1, $result->exclusions['signalement_wifi_exclu'] ?? 0);
         $this->assertFalse($result->candidate);
         $this->assertContains('seuil_ratio_non_atteint', $result->reasons);
     }
@@ -375,25 +377,260 @@ class CorrelationEngineTest extends TestCase
         $this->assertSame($first, $second);
     }
 
-    public function test_session_zone_source_is_recorded_from_profile_or_client(): void
+    public function test_profile_zone_is_copied_server_side_and_marked_profile(): void
     {
         $user = User::factory()->withRole('subscriber')->create();
         $user->profile()->update(['geographic_zone_id' => $this->zone->id]);
         Sanctum::actingAs($user);
 
-        $fromProfile = $this->postJson('/api/v1/tests')->assertCreated();
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
         $this->assertDatabaseHas('test_sessions', [
-            'id' => $fromProfile->json('data.id'),
+            'id' => $created->json('data.id'),
             'geographic_zone_id' => $this->zone->id,
             'zone_source' => 'profile',
         ]);
+    }
 
-        $fromClient = $this->postJson('/api/v1/tests', ['zone_id' => $this->zone->id])->assertCreated();
+    public function test_client_zone_is_marked_client_even_when_it_matches_profile(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        $user->profile()->update(['geographic_zone_id' => $this->zone->id]);
+        Sanctum::actingAs($user);
+
+        $created = $this->postJson('/api/v1/tests', ['zone_id' => $this->zone->id])->assertCreated();
         $this->assertDatabaseHas('test_sessions', [
-            'id' => $fromClient->json('data.id'),
+            'id' => $created->json('data.id'),
             'geographic_zone_id' => $this->zone->id,
             'zone_source' => 'client',
         ]);
+    }
+
+    public function test_missing_zone_is_marked_none(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        Sanctum::actingAs($user);
+
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $this->assertDatabaseHas('test_sessions', [
+            'id' => $created->json('data.id'),
+            'geographic_zone_id' => null,
+            'zone_source' => 'none',
+        ]);
+    }
+
+    public function test_profile_zone_is_unchanged_after_store_results(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        $user->profile()->update(['geographic_zone_id' => $this->zone->id]);
+        Sanctum::actingAs($user);
+
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $this->postJson(
+            '/api/v1/tests/'.$created->json('data.id').'/results',
+            $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token')),
+        )->assertOk();
+
+        $this->assertDatabaseHas('test_sessions', [
+            'id' => $created->json('data.id'),
+            'geographic_zone_id' => $this->zone->id,
+            'zone_source' => 'profile',
+            'status' => 'completed',
+        ]);
+    }
+
+    public function test_store_results_cannot_replace_initial_zone(): void
+    {
+        $otherZone = GeographicZone::query()->create([
+            'code' => 'ZONE-CORR-SUD',
+            'name' => 'Zone corrélation Sud fictive',
+            'is_simulated' => true,
+            'simulation_label' => 'Simulation — données fictives',
+        ]);
+        $user = User::factory()->withRole('subscriber')->create();
+        $user->profile()->update(['geographic_zone_id' => $this->zone->id]);
+        Sanctum::actingAs($user);
+
+        $created = $this->postJson('/api/v1/tests')->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['zone_id'] = $otherZone->id;
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)->assertOk();
+
+        $this->assertDatabaseHas('test_sessions', [
+            'id' => $created->json('data.id'),
+            'geographic_zone_id' => $this->zone->id,
+            'zone_source' => 'profile',
+        ]);
+        $this->assertDatabaseMissing('test_sessions', [
+            'id' => $created->json('data.id'),
+            'geographic_zone_id' => $otherZone->id,
+        ]);
+    }
+
+    public function test_client_zone_never_becomes_profile_when_results_are_stored(): void
+    {
+        $user = User::factory()->withRole('subscriber')->create();
+        $user->profile()->update(['geographic_zone_id' => $this->zone->id]);
+        Sanctum::actingAs($user);
+
+        $created = $this->postJson('/api/v1/tests', ['zone_id' => $this->zone->id])->assertCreated();
+        $payload = $this->resultPayload($created->json('data.server.id'), $created->json('data.measurement_token'));
+        $payload['zone_id'] = $this->zone->id;
+
+        $this->postJson('/api/v1/tests/'.$created->json('data.id').'/results', $payload)->assertOk();
+
+        $this->assertDatabaseHas('test_sessions', [
+            'id' => $created->json('data.id'),
+            'geographic_zone_id' => $this->zone->id,
+            'zone_source' => 'client',
+        ]);
+    }
+
+    public function test_historical_sessions_without_zone_source_stay_excluded(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4);
+        $this->completedSession($this->subscriber(), 'degradation_probable_connexion', zoneSource: null);
+
+        $result = $this->evaluate();
+
+        $this->assertSame(10, $result->sampleSize);
+        $this->assertSame(1, $result->exclusions['session_zone_non_fiable'] ?? 0);
+        $this->assertDatabaseHas('test_sessions', [
+            'zone_source' => null,
+            'geographic_zone_id' => $this->zone->id,
+        ]);
+    }
+
+    public function test_wifi_report_alone_does_not_contribute_to_sample_size(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4);
+        $this->report($this->subscriber(), 'wifi');
+
+        $result = $this->evaluate();
+
+        $this->assertSame(10, $result->sampleSize);
+        $this->assertSame(4, $result->distinctSubscribers);
+        $this->assertSame(0, $result->reportSignalCount);
+        $this->assertSame(1, $result->exclusions['signalement_wifi_exclu'] ?? 0);
+    }
+
+    public function test_other_report_alone_does_not_contribute_to_sample_size(): void
+    {
+        $this->seedMeasuredSubscribers(10, 4);
+        $this->report($this->subscriber(), 'autre');
+
+        $result = $this->evaluate();
+
+        $this->assertSame(10, $result->sampleSize);
+        $this->assertSame(4, $result->distinctSubscribers);
+        $this->assertSame(0, $result->reportSignalCount);
+        $this->assertSame(1, $result->exclusions['signalement_autre_exclu'] ?? 0);
+    }
+
+    public function test_wifi_report_with_admissible_measurement_counts_via_measurement(): void
+    {
+        $this->seedMeasuredSubscribers(9, 3);
+        $user = $this->subscriber();
+        $this->completedSession($user, 'degradation_probable_connexion');
+        $this->report($user, 'wifi');
+
+        $result = $this->evaluate();
+
+        $this->assertSame(10, $result->sampleSize);
+        $this->assertSame(4, $result->distinctSubscribers);
+        $this->assertSame(4, $result->technicalAbnormalSubscribers);
+        $this->assertSame(0, $result->reportAbnormalSubscribers);
+        $this->assertSame(1, $result->exclusions['signalement_wifi_exclu'] ?? 0);
+        $this->assertSame('mesures', $result->sourceContribution);
+    }
+
+    public function test_other_report_plus_admissible_report_counts_once(): void
+    {
+        $this->seedMeasuredSubscribers(9, 3);
+        $user = $this->subscriber();
+        $this->report($user, 'autre');
+        $this->report($user, 'debit_faible');
+
+        $result = $this->evaluate();
+
+        $this->assertSame(10, $result->sampleSize);
+        $this->assertSame(4, $result->distinctSubscribers);
+        $this->assertSame(1, $result->reportSignalCount);
+        $this->assertSame(1, $result->reportAbnormalSubscribers);
+        $this->assertSame(1, $result->exclusions['signalement_autre_exclu'] ?? 0);
+    }
+
+    public function test_several_admissible_reports_from_same_subscriber_do_not_duplicate(): void
+    {
+        $this->seedMeasuredSubscribers(9, 3);
+        $user = $this->subscriber();
+        $this->report($user, 'debit_faible');
+        $this->report($user, 'latence');
+        $this->report($user, 'coupures_ressenties');
+
+        $result = $this->evaluate();
+
+        $this->assertSame(10, $result->sampleSize);
+        $this->assertSame(4, $result->distinctSubscribers);
+        $this->assertSame(3, $result->reportSignalCount);
+        $this->assertSame(1, $result->reportAbnormalSubscribers);
+    }
+
+    public function test_admissible_report_categories_still_count(): void
+    {
+        $this->report($this->subscriber(), 'debit_faible');
+        $this->report($this->subscriber(), 'latence');
+        $this->report($this->subscriber(), 'coupures_ressenties');
+
+        $result = $this->evaluate();
+
+        $this->assertSame(3, $result->sampleSize);
+        $this->assertSame(3, $result->distinctSubscribers);
+        $this->assertSame(3, $result->reportSignalCount);
+        $this->assertSame('signalements', $result->sourceContribution);
+    }
+
+    public function test_excluded_report_categories_are_listed_in_exclusion_reasons(): void
+    {
+        $this->report($this->subscriber(), 'wifi');
+        $this->report($this->subscriber(), 'autre');
+
+        $result = $this->evaluate();
+
+        $this->assertSame(0, $result->sampleSize);
+        $this->assertSame(1, $result->exclusions['signalement_wifi_exclu'] ?? 0);
+        $this->assertSame(1, $result->exclusions['signalement_autre_exclu'] ?? 0);
+        $this->assertContains('absence_de_donnees', $result->reasons);
+    }
+
+    public function test_free_text_never_changes_report_admissibility(): void
+    {
+        $wifi = $this->report($this->subscriber(), 'wifi');
+        $wifi->forceFill(['description' => 'debit faible coupure latence panne fibre'])->save();
+        $other = $this->report($this->subscriber(), 'autre');
+        $other->forceFill(['description' => 'debit_faible latence coupures_ressenties'])->save();
+        $qualifiedWifi = $this->report($this->subscriber(), 'debit_faible');
+        $qualifiedWifi->forceFill([
+            'qualified_category' => 'wifi',
+            'description' => 'debit faible confirme par le texte',
+        ])->save();
+        $qualifiedAccess = $this->report($this->subscriber(), 'autre');
+        $qualifiedAccess->forceFill([
+            'qualified_category' => 'latence',
+            'description' => 'texte sans mot technique',
+        ])->save();
+
+        $result = $this->evaluate();
+
+        $this->assertSame(1, $result->sampleSize);
+        $this->assertSame(1, $result->distinctSubscribers);
+        $this->assertSame(1, $result->reportSignalCount);
+        $this->assertSame(2, $result->exclusions['signalement_wifi_exclu'] ?? 0);
+        $this->assertSame(1, $result->exclusions['signalement_autre_exclu'] ?? 0);
+        $encoded = json_encode($result->toArray());
+        $this->assertIsString($encoded);
+        $this->assertStringNotContainsString('debit faible coupure', $encoded);
+        $this->assertStringNotContainsString('panne fibre', $encoded);
     }
 
     public function test_operator_assigned_report_is_reliable_without_using_free_text(): void
@@ -540,5 +777,41 @@ class CorrelationEngineTest extends TestCase
         $this->assertSame(0, Alert::query()->count());
         $this->assertSame(0, Incident::query()->count());
         $this->assertSame(0, DB::table('incident_reports')->count());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function resultPayload(string $serverId, string $token): array
+    {
+        return [
+            'started_at' => now()->subSeconds(12)->utc()->toIso8601String(),
+            'finished_at' => now()->utc()->toIso8601String(),
+            'server_id' => $serverId,
+            'measurement_token' => $token,
+            'network' => [
+                'download_mbps' => 12.5,
+                'upload_mbps' => 4.2,
+                'rtt_ms' => 18.4,
+                'http_response_time_variation_ms' => 2.1,
+                'http_response_time_variation_available' => true,
+                'packet_loss_pct' => null,
+                'packet_loss_available' => false,
+                'packet_loss_unavailable_reason' => 'http_tcp_cannot_establish_packet_loss',
+                'server_response_quality' => 'ok',
+                'measurement_server_status' => 'ok',
+                'measurement_server_status_source' => 'go_measurement_server',
+            ],
+            'wifi' => [
+                'available' => false,
+                'collection_status' => 'not_collected',
+                'ssid_collected' => false,
+                'bssid_collected' => false,
+            ],
+            'conditions' => [
+                'connection_type' => 'unknown',
+                'app_version' => '0.3.1',
+            ],
+        ];
     }
 }

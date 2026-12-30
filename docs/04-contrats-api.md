@@ -251,6 +251,7 @@ Règles :
 - sans consentement `measurements` de la Phase 2, les valeurs Wi-Fi ne sont pas persistées ; le test réseau reste enregistré ;
 - une collecte Wi-Fi indisponible n'empêche pas l'enregistrement de la mesure ;
 - `zone_id` désigne une zone autorisée, pas une adresse ;
+- la zone d'une session est figée à la création ; un `zone_id` encore transmis dans `POST /tests/{id}/results` est ignoré et ne modifie ni `geographic_zone_id` ni `zone_source` ;
 - `packet_loss_available` doit rester `false` et `packet_loss_pct` doit rester `null` tant qu'une méthode UDP ou ICMP fiable n'est pas implémentée ; une valeur inventée ou déduite de HTTP/TCP est refusée ;
 - `http_response_time_variation_ms` est la variation du temps de réponse HTTP, indicateur complémentaire ; ce n'est pas un jitter réseau au sens strict ;
 - les anciens champs `jitter_ms` et `jitter_available` restent acceptés en entrée pendant la transition, puis sont stockés et renvoyés sous le nom explicite.

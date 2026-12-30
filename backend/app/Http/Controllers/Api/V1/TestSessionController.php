@@ -267,14 +267,8 @@ class TestSessionController extends Controller
 
             $this->wifiRecorder->persist($session->id, $wifiPayload);
 
-            $zoneUpdate = [];
-            if (array_key_exists('zone_id', $validated) && $validated['zone_id'] !== null) {
-                $zoneUpdate = [
-                    'geographic_zone_id' => $validated['zone_id'],
-                    'zone_source' => 'client',
-                ];
-            }
-
+            // La zone est figée à la création. Un zone_id éventuellement transmis
+            // ici est ignoré : il ne doit modifier ni geographic_zone_id ni zone_source.
             $session->forceFill([
                 'status' => 'completed',
                 'started_at' => $validated['started_at'],
@@ -282,7 +276,6 @@ class TestSessionController extends Controller
                 'client_conditions' => $validated['conditions'] ?? null,
                 'device_id' => $deviceId ?? $session->device_id,
                 'is_simulated' => false,
-                ...$zoneUpdate,
             ])->save();
         });
 

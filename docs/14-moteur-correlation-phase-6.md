@@ -54,31 +54,43 @@ Horodatages métier :
 
 Une `geographic_zone_id` non nulle n'est pas automatiquement fiable.
 
-Constat :
+### 4.1. Signification de `zone_source`
 
-- `POST /tests` accepte un `zone_id` client, sinon copie la zone du profil ;
-- `POST /tests/{id}/results` pouvait encore recevoir un `zone_id` et modifier la session ;
-- le profil lui-même peut être mis à jour par l'abonné parmi les zones autorisées ;
-- un signalement hérite de la session, puis du profil, ou d'une affectation opérateur `zone_assigned`.
+| Valeur | Signification |
+| --- | --- |
+| `profile` | Zone déclarée dans le profil utilisateur et copiée sur la session par le serveur |
+| `client` | Zone explicitement transmise par l'application à la création |
+| `none` | Aucune zone disponible |
 
-Correction minimale de cette PR :
+`profile` n'est **pas** une localisation physique vérifiée. L'abonné peut modifier son profil. Cette valeur signifie uniquement : « Zone déclarée dans le profil utilisateur et affectée à la session par le serveur. » Elle ne doit jamais être présentée comme une position géographique certifiée.
 
-- nouvelle colonne `test_sessions.zone_source` : `profile`, `client` ou `none` ;
-- si le client fournit `zone_id`, la source est `client` ;
-- si la zone est copiée du profil sans `zone_id` client, la source est `profile` ;
-- une session historique sans `zone_source` reste non fiable.
+Aucun GPS, aucune sous-zone, aucune géolocalisation automatique n'est introduit.
+
+### 4.2. Immutabilité après création
+
+La zone est déterminée uniquement à la création de la session.
+
+`POST /tests/{id}/results` ne modifie plus `geographic_zone_id` ni `zone_source`. Si le client transmet encore `zone_id` à ce moment, le champ est **ignoré**. Flutter n'envoie pas ce champ : `mobile/lib/measurement_api.dart` crée la session avec `POST /tests` et un corps vide `{}`, puis envoie les résultats sans `zone_id`. Ignorer le champ conserve le contrat API sans permettre de remplacer la zone initiale.
+
+Une zone transmise à la création reste `client`, même si elle correspond au profil. Elle n'est jamais transformée en `profile`.
+
+### 4.3. Sessions historiques
+
+Une session dont `zone_source` est absent, nul ou non déterminable reste exclue. Aucune migration ne leur attribue artificiellement `profile`.
+
+### 4.4. Admissibilité géographique
 
 Une session n'est admissible que si `zone_source=profile` et si la zone existe.
 
-Un signalement n'est admissible que si :
+Un signalement n'est admissible géographiquement que si :
 
 1. un opérateur l'a affecté (`zone_assigned`), ou
 2. il est lié à une session de source `profile` de la même zone, ou
 3. il n'a pas de session, sa zone est affectée, et cette zone est celle du profil serveur actuel.
 
-Une zone fournie seulement par le client ne suffit pas. Aucune sous-zone, aucun GPS, aucun nouvel identifiant d'infrastructure n'est créé.
+Une zone fournie seulement par le client ne suffit pas.
 
-Limite restante : la zone de profil reste déclarative. Elle n'est pas une preuve d'adresse. L'activation d'alertes automatiques devra encore décider si cette déclaration suffit hors prototype.
+Limite restante : la zone de profil reste déclarative. L'activation d'alertes automatiques devra encore décider si cette déclaration suffit hors prototype.
 
 ## 5. Admissibilité des mesures
 
@@ -108,13 +120,25 @@ Anomalies techniques d'accès : `degradation_probable_connexion`, `latence_anorm
 
 Un signalement est une observation subjective, pas une panne confirmée.
 
-Exclusions : suppression logique, statut `rejete`, zone non fiable.
+Exclusions générales : suppression logique, statut `rejete`, zone non fiable.
 
-Catégories retenues comme signal d'accès : `debit_faible`, `latence`, `coupures_ressenties`.  
-`wifi` n'est pas assimilé à une anomalie d'accès.  
-`autre` n'est pas interprété comme une dégradation réseau.
+| Catégorie | Admissible pour la corrélation d'accès |
+| --- | --- |
+| `debit_faible` | oui |
+| `latence` | oui |
+| `coupures_ressenties` | oui |
+| `wifi` | non |
+| `autre` | non |
 
-Si `qualified_category` est renseignée, elle prime sur `category`. Le texte libre n'est jamais lu par le moteur.
+Les signalements `wifi` et `autre` ne contribuent ni à `sample_size`, ni à `distinct_subscribers`, ni à `abnormal_ratio`. Ils sont exclus avec `signalement_wifi_exclu` ou `signalement_autre_exclu`.
+
+Cas :
+
+- Wi-Fi seul ou `autre` seul : l'abonné n'entre pas dans la population à cause de ce signalement ;
+- Wi-Fi + mesure technique admissible : l'abonné peut entrer grâce à la mesure ; le signalement Wi-Fi n'est pas une anomalie d'accès ;
+- `autre` + signalement admissible : l'abonné est compté une seule fois grâce au signalement admissible.
+
+Si `qualified_category` est renseignée, elle prime sur `category`. Une qualification opérateur n'est pas contournée. Le texte libre n'est jamais lu : des mots comme « débit », « coupure » ou « latence » dans la description ne rendent jamais un signalement admissible.
 
 ## 7. Agrégation et formules
 

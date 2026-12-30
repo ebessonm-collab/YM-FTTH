@@ -115,19 +115,23 @@ class SignalQualifier
             return $this->rejected('categorie_inconnue');
         }
 
-        $abnormal = in_array($category, self::ACCESS_REPORT_CATEGORIES, true);
-        $reason = null;
         if ($category === 'wifi') {
-            $reason = 'signalement_wifi_seulement';
-        } elseif ($category === 'autre') {
-            $reason = 'signalement_autre_non_assimile';
+            return $this->rejected('signalement_wifi_exclu');
+        }
+
+        if ($category === 'autre') {
+            return $this->rejected('signalement_autre_exclu');
+        }
+
+        if (! in_array($category, self::ACCESS_REPORT_CATEGORIES, true)) {
+            return $this->rejected('categorie_inconnue');
         }
 
         return [
             'admissible' => true,
-            'abnormal' => $abnormal,
+            'abnormal' => true,
             'simulated' => (bool) $report->is_simulated,
-            'reason' => $reason,
+            'reason' => null,
         ];
     }
 
