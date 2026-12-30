@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase 4, 30 décembre 2026  
+**Dernière mise à jour :** préparation Phase 5, 30 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -96,12 +96,16 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 
 | Élément | État |
 | --- | --- |
-| Création | non commencée |
-| Qualification | non commencée |
-| Suivi et statuts | non commencée |
-| Historique | non commencée |
-| Notifications in-app | non commencée |
-| Lecture isolée des signalements | cadrée |
+| Conception des signalements | terminée | [12-conception-signalements.md](12-conception-signalements.md), 14 décisions et 4 précisions validées par Martial |
+| Création | non commencée | code volontairement non commencé |
+| Qualification | non commencée | |
+| Suivi et statuts | non commencée | |
+| Historique | non commencée | |
+| Notifications in-app | non commencée | |
+| Lecture isolée des signalements | cadrée | |
+| Feedback diagnostic | cadrée | reporté de la Phase 4, conçu dans docs/12 |
+| Liste opérateur des tests | cadrée | reportée de la Phase 4, conçue dans docs/12 |
+| Compte rendu de préparation | terminée | [comptes-rendus/phase-5-preparation.md](comptes-rendus/phase-5-preparation.md) |
 
 Les routes de lecture isolée et les politiques existent déjà. La création et le cycle de vie restent en Phase 5.
 

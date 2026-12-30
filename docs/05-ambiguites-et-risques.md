@@ -227,3 +227,13 @@ Encore ouvertes après l'implémentation Phase 4, à faire valider par Martial a
 26. **Retour `POST /tests/{id}/feedback`** : reporté à la Phase 5, **validé par Martial.**
 27. **Liste opérateur des tests** : reportée à la Phase 5, **validé par Martial.**
 28. **Isolation géographique des diagnostics** : analyste, superviseur et support limités à leur zone. Seul `diagnosis.read.all` voit toutes les zones.
+
+Conception Phase 5 validée par Martial le 30 décembre 2026, détaillée dans [12-conception-signalements.md](12-conception-signalements.md) :
+
+29. **Périmètre Phase 5** : signalements, feedback, liste opérateur des tests, notifications in-app. Pas de corrélation ni d'incident automatique. **Validé.**
+30. **`reports.read.any`** : remplacement par `reports.read.zone` et `reports.read.all`. **Validé.**
+31. **Pièces jointes, réouverture, rôle de l'analyste** : décisions 3, 5 et 6 de `docs/12`. **Validé.**
+32. **Pièces jointes** : 5 Mo par fichier, MIME réel, magic bytes, nom serveur, disque privé, contrôle à chaque téléchargement. **Validé.**
+33. **Anti-doublon** : index unique partiel PostgreSQL, `23505` → `409`. **Validé.**
+34. **`report_events`** : append-only, trigger, transition atomique. **Validé.** Point d'attention : conservation de l'historique en cas de suppression de compte.
+35. **Zone manquante** : `non_affecte`, jamais de zone arbitraire, file réservée au rôle global. **Validé.**
