@@ -90,7 +90,7 @@ Un signalement n'est admissible géographiquement que si :
 
 Une zone fournie seulement par le client ne suffit pas.
 
-Limite restante : la zone de profil reste déclarative. L'activation d'alertes automatiques devra encore décider si cette déclaration suffit hors prototype.
+Pour le prototype, Martial valide l'utilisation de la zone déclarée dans le profil. Cette zone n'est jamais présentée comme une localisation physique vérifiée. Une validation fiable de l'appartenance à une zone sera nécessaire avant la mise en production.
 
 ## 5. Admissibilité des mesures
 
@@ -191,7 +191,7 @@ Idempotence : verrou transactionnel, index unique partiel des épisodes actifs, 
 
 Une alerte n'est jamais confirmée automatiquement. Support et superviseur qualifient dans leur zone. L'analyste lit seulement. L'administrateur a une lecture globale.
 
-Chaque alerte porte `zone_declaree_profil` : la zone vient du profil déclaré, ce n'est pas une position certifiée. Cette limite reste une **décision ouverte** avant toute mise en production.
+Chaque alerte porte `zone_declaree_profil` : la zone vient du profil déclaré, ce n'est pas une position certifiée. Pour le prototype, cette zone déclarée est acceptée. Une validation fiable de l'appartenance à une zone sera nécessaire avant la mise en production.
 
 Les seuils 10 / 40 % / 15 min / 5 min et les paramètres de persistance restent expérimentaux.
 

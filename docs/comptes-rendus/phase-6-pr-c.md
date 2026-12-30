@@ -12,7 +12,7 @@ Ajouter le job d'évaluation, la persistance des épisodes candidats, l'API opé
 - Idempotence et verrou concurrent.
 - Routes opérateur de lecture, confirmation et rejet.
 - Journal `alert_events` append-only et `AuditLogger`.
-- Limite `zone_declaree_profil` exposée sur chaque alerte.
+- Limite `zone_declaree_profil` exposée sur chaque alerte. La zone déclarée est acceptée pour le prototype, sans être présentée comme une localisation physique vérifiée.
 
 ## 3. Fichiers concernés
 
@@ -52,8 +52,8 @@ Persistance séparée du moteur PR B. Qualification humaine obligatoire. Confirm
 
 ## 9. Limites
 
-Zone de profil déclarative, décision ouverte avant production. Pas de dashboard. Pas d'incident. Seuils expérimentaux.
+Zone de profil déclarative, acceptée pour le prototype et jamais présentée comme une localisation physique vérifiée. Une validation fiable de l'appartenance à une zone sera nécessaire avant la mise en production. Pas de dashboard. Pas d'incident. Seuils expérimentaux.
 
 ## 10. Prochaine étape
 
-Attendre la validation de Martial. Ne pas fusionner. Ne pas commencer la PR D.
+Attendre la revue finale de Martial. Ne pas fusionner. Ne pas commencer la PR D.
