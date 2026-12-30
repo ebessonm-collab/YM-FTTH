@@ -106,6 +106,8 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Feedback diagnostic | terminée | un retour par diagnostic, `409` ensuite, aucun réentraînement |
 | Liste opérateur des tests | terminée | zone, pagination, ni nom ni e-mail |
 | Compte rendu de préparation | terminée | [comptes-rendus/phase-5-preparation.md](comptes-rendus/phase-5-preparation.md) |
+| Pièces jointes API | terminée | 5 Mo, 3 fichiers, MIME réel, magic bytes, limite concurrente, nettoyage disque |
+| Sélecteur de pièces jointes Flutter | différée | explicitement reporté à la Phase 8 ; non disponible sur mobile |
 | Compte rendu Phase 5 | terminée | [comptes-rendus/phase-5.md](comptes-rendus/phase-5.md) |
 
 Les routes de lecture isolée et les politiques existent déjà. La création et le cycle de vie restent en Phase 5.
@@ -140,6 +142,7 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | Prédictions expérimentales | non commencée |
 | Assistant conversationnel | non commencée |
 | Évaluation des performances | non commencée |
+| Sélecteur de pièces jointes Flutter | non commencée | différé depuis la Phase 5, décision de Martial |
 
 ## Phase 9 — Intégration et validation
 

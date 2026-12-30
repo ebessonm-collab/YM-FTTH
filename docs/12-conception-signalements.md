@@ -259,7 +259,9 @@ Sans `test_session_id`, pas d'unicité de session : seule la limitation de fréq
 
 ### 6.1. Flutter
 
-Liste, création, détail, commentaires publics, historique visible, pièces jointes, message honnête si `non_affecte`.
+Liste, création, détail, commentaires publics, historique visible, message honnête si `non_affecte`.
+
+Le sélecteur de pièces jointes côté Flutter est explicitement différé à la Phase 8. L'application mobile ne présente pas le téléversement de pièces jointes comme disponible. L'API Laravel des pièces jointes reste livrée et testée en Phase 5.
 
 ### 6.2. Dashboard Vue
 

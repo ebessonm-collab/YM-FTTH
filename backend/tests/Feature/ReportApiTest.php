@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\GeographicZone;
+use App\Models\ReportAttachment;
 use App\Models\ReportEvent;
 use App\Models\TestServer;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserReport;
 use App\Modules\Reports\ReportEventWriter;
+use App\Modules\Reports\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +34,7 @@ class ReportApiTest extends TestCase
         ]);
         Storage::fake('local');
         ReportEventWriter::$failNextInsert = false;
+        ReportService::$failNextPut = false;
     }
 
     public function test_subscriber_can_create_manual_report_and_system_moves_it_to_qualification(): void
@@ -454,6 +457,48 @@ class ReportApiTest extends TestCase
 
         $this->get('/api/v1/reports/'.$reportId.'/attachments/'.$attachmentId)
             ->assertOk();
+    }
+
+    public function test_failed_storage_put_does_not_create_attachment_record(): void
+    {
+        $user = $this->subscriber();
+        Sanctum::actingAs($user);
+        $reportId = $this->postJson('/api/v1/reports', [
+            'category' => 'autre',
+            'description' => 'Signalement pour echec de stockage.',
+        ])->json('data.id');
+
+        ReportService::$failNextPut = true;
+        $this->post('/api/v1/reports/'.$reportId.'/attachments', [
+            'file' => $this->jpegUpload('photo.jpg'),
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(500)
+            ->assertJsonPath('error.code', 'internal_error');
+
+        $this->assertSame(0, ReportAttachment::query()->where('user_report_id', $reportId)->count());
+        $this->assertSame([], Storage::disk('local')->allFiles('reports/'.$reportId));
+    }
+
+    public function test_sql_failure_after_file_write_deletes_the_physical_file(): void
+    {
+        $user = $this->subscriber();
+        Sanctum::actingAs($user);
+        $reportId = $this->postJson('/api/v1/reports', [
+            'category' => 'autre',
+            'description' => 'Signalement pour echec SQL apres ecriture.',
+        ])->json('data.id');
+
+        $this->post('/api/v1/reports/'.$reportId.'/attachments', [
+            'file' => $this->jpegUpload('premier.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        ReportEventWriter::$failNextInsert = true;
+        $this->post('/api/v1/reports/'.$reportId.'/attachments', [
+            'file' => $this->jpegUpload('second.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(500);
+
+        $this->assertSame(1, ReportAttachment::query()->where('user_report_id', $reportId)->count());
+        $this->assertCount(1, Storage::disk('local')->allFiles('reports/'.$reportId));
     }
 
     private function subscriber(?GeographicZone $zone = null, bool $withZone = true): User

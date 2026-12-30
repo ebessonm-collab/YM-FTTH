@@ -375,15 +375,12 @@ class ReportService
         return ApiResponse::success($this->presenter->present($user, $report->fresh(), true), 201);
     }
 
+    public static bool $failNextPut = false;
+
     public function addAttachment(User $user, UserReport $report, UploadedFile $file): JsonResponse
     {
         if ($report->user_id !== $user->id) {
             return ApiResponse::error('not_found', 'Cette ressource est introuvable.', 404);
-        }
-        if ($report->attachments()->count() >= AttachmentGuard::MAX_FILES) {
-            return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
-                'file' => ['Un signalement accepte au plus 3 fichiers.'],
-            ]);
         }
 
         $inspection = $this->attachments->inspect($file);
@@ -393,38 +390,79 @@ class ReportService
             ]);
         }
 
+        $contents = file_get_contents($file->getRealPath());
+        if ($contents === false) {
+            return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
+                'file' => ['Le fichier n\'a pas pu être lu.'],
+            ]);
+        }
+
         $storedName = (string) Str::uuid();
         $path = 'reports/'.$report->id.'/'.$storedName;
-        Storage::disk('local')->put($path, file_get_contents($file->getRealPath()) ?: '');
+        $written = false;
 
-        $attachment = null;
-        DB::transaction(function () use ($user, $report, $file, $inspection, $storedName, $path, &$attachment) {
-            $locked = UserReport::query()->whereKey($report->id)->lockForUpdate()->firstOrFail();
-            if ($locked->attachments()->count() >= AttachmentGuard::MAX_FILES) {
-                throw new ReportTransitionException('trop_de_fichiers');
+        try {
+            if (self::$failNextPut) {
+                self::$failNextPut = false;
+                $written = false;
+            } else {
+                $written = Storage::disk('local')->put($path, $contents) === true;
             }
-            $attachment = ReportAttachment::query()->create([
-                'user_report_id' => $locked->id,
-                'user_id' => $user->id,
-                'disk' => 'local',
-                'path' => $path,
-                'stored_name' => $storedName,
-                'original_name' => 'piece-jointe.'.$inspection['extension'],
-                'mime_type' => $inspection['mime'],
-                'detected_mime' => $inspection['mime'],
-                'size_bytes' => $file->getSize(),
-                'sha256' => hash_file('sha256', $file->getRealPath()) ?: null,
+
+            if (! $written) {
+                $this->deleteStoredFile($path);
+
+                return ApiResponse::error('internal_error', 'La pièce jointe n\'a pas pu être enregistrée.', 500);
+            }
+
+            $attachment = DB::transaction(function () use ($user, $report, $file, $inspection, $storedName, $path) {
+                $locked = UserReport::query()->whereKey($report->id)->lockForUpdate()->firstOrFail();
+                if ($locked->attachments()->count() >= AttachmentGuard::MAX_FILES) {
+                    throw new ReportTransitionException('trop_de_fichiers');
+                }
+
+                $attachment = ReportAttachment::query()->create([
+                    'user_report_id' => $locked->id,
+                    'user_id' => $user->id,
+                    'disk' => 'local',
+                    'path' => $path,
+                    'stored_name' => $storedName,
+                    'original_name' => 'piece-jointe.'.$inspection['extension'],
+                    'mime_type' => $inspection['mime'],
+                    'detected_mime' => $inspection['mime'],
+                    'size_bytes' => $file->getSize(),
+                    'sha256' => hash_file('sha256', $file->getRealPath()) ?: null,
+                ]);
+                $this->events->record($locked, $user, 'attachment_added', $locked->status, $locked->status, [
+                    'attachment_id' => $attachment->id,
+                ]);
+
+                return $attachment;
+            });
+        } catch (ReportTransitionException) {
+            $this->deleteStoredFile($path);
+
+            return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
+                'file' => ['Un signalement accepte au plus 3 fichiers.'],
             ]);
-            $this->events->record($locked, $user, 'attachment_added', $locked->status, $locked->status, [
-                'attachment_id' => $attachment->id,
-            ]);
-        });
+        } catch (\Throwable $exception) {
+            $this->deleteStoredFile($path);
+
+            throw $exception;
+        }
 
         return ApiResponse::success([
             'id' => $attachment->id,
             'mime_type' => $attachment->detected_mime,
             'size_bytes' => $attachment->size_bytes,
         ], 201);
+    }
+
+    private function deleteStoredFile(string $path): void
+    {
+        if (Storage::disk('local')->exists($path)) {
+            Storage::disk('local')->delete($path);
+        }
     }
 
     private function isUniqueViolation(QueryException $exception): bool

@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\GeographicZone;
+use App\Models\ReportAttachment;
 use App\Models\TestServer;
 use App\Models\User;
 use App\Models\UserConsent;
 use App\Models\UserReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -123,5 +126,69 @@ class ReportConcurrencyTest extends TestCase
 
         $this->assertSame([201, 409], $statuses, $first->getOutput()."\n".$second->getOutput()."\n".$first->getErrorOutput()."\n".$second->getErrorOutput());
         $this->assertSame(1, UserReport::query()->where('test_session_id', $sessionId)->count());
+    }
+
+    public function test_two_simultaneous_uploads_around_the_three_file_limit_keep_at_most_three_files(): void
+    {
+        $zone = GeographicZone::query()->create([
+            'code' => 'ZONE-ATT',
+            'name' => 'Zone pieces jointes fictive',
+            'is_simulated' => true,
+        ]);
+        $user = User::factory()->withRole('subscriber')->create();
+        $user->profile()->update(['geographic_zone_id' => $zone->id]);
+        UserConsent::query()->create([
+            'user_id' => $user->id,
+            'consent_type' => 'terms',
+            'granted' => true,
+            'granted_at' => now(),
+            'source' => 'test',
+        ]);
+
+        Sanctum::actingAs($user);
+        $reportId = $this->postJson('/api/v1/reports', [
+            'category' => 'autre',
+            'description' => 'Signalement pour concurrence des pieces jointes.',
+        ])->assertCreated()->json('data.id');
+
+        $jpeg = base64_decode('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==');
+        foreach (['un.jpg', 'deux.jpg'] as $name) {
+            $this->post('/api/v1/reports/'.$reportId.'/attachments', [
+                'file' => UploadedFile::fake()->createWithContent($name, $jpeg ?: ''),
+            ], ['Accept' => 'application/json'])->assertCreated();
+        }
+
+        $token = $user->createToken('attachment-concurrency')->plainTextToken;
+        $script = base_path('tests/Support/concurrent_attachment_upload.php');
+        $env = [
+            'APP_ENV' => 'testing',
+            'APP_KEY' => 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+            'DB_CONNECTION' => 'pgsql',
+            'DB_HOST' => '127.0.0.1',
+            'DB_PORT' => '5432',
+            'DB_DATABASE' => 'moov_connect_test',
+            'DB_USERNAME' => 'moov',
+            'DB_PASSWORD' => 'change_me_local_only',
+            'CACHE_STORE' => 'array',
+            'SESSION_DRIVER' => 'array',
+            'FILESYSTEM_DISK' => 'local',
+            'MEASUREMENT_TOKEN_SECRET' => 'phpunit-measurement-secret-local-only',
+        ];
+        $first = new Process([PHP_BINARY, $script, $token, $reportId], base_path(), $env);
+        $second = new Process([PHP_BINARY, $script, $token, $reportId], base_path(), $env);
+        $first->start();
+        $second->start();
+        $first->wait();
+        $second->wait();
+
+        $statuses = [
+            (int) substr($first->getOutput(), 0, 3),
+            (int) substr($second->getOutput(), 0, 3),
+        ];
+        sort($statuses);
+
+        $this->assertSame([201, 422], $statuses, $first->getOutput()."\n".$second->getOutput()."\n".$first->getErrorOutput()."\n".$second->getErrorOutput());
+        $this->assertSame(3, ReportAttachment::query()->where('user_report_id', $reportId)->count());
+        $this->assertCount(3, Storage::disk('local')->allFiles('reports/'.$reportId));
     }
 }
