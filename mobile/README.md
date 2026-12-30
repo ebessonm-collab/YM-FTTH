@@ -4,21 +4,27 @@
 
 Application abonné : authentification, tableau de bord, lancement des tests, collecte des informations autorisées, diagnostics, historique, signalements et notifications.
 
-Les tests de débit, latence et perte s'adressent directement au serveur de mesure. L'application envoie ensuite les résultats à l'API Laravel.
-
 Un résultat mesuré depuis le téléphone n'est pas une mesure officielle de Moov.
 
 ## État
 
-Phase 0 : dossier réservé, variables d'exemple dans [`.env.example`](.env.example).  
-Le projet Flutter n'est pas encore créé.
+Phase 1 : projet Flutter, cible Android d'abord. L'écran de socle appelle `GET /api/v1/health`.
 
-## Phase 1
+URL par défaut sur émulateur Android : `http://10.0.2.2:8000/api/v1`.
 
-- Créer le projet Flutter dans ce dossier.
-- Afficher un écran de socle qui appelle `GET /api/v1/health`.
-- Prévoir l'URL d'API : `http://10.0.2.2:8000/api/v1` sur émulateur Android, `http://127.0.0.1:8000/api/v1` seulement si le client tourne sur la même machine.
+## Lancement local
 
-Cible proposée pour le démarrage : Android.
+```powershell
+cd D:\PROJETS\YM-FTTH\mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
 
-Voir [docs/02-environnements.md](../docs/02-environnements.md).
+Sur téléphone physique, remplacer `10.0.2.2` par l'adresse IP locale du PC Windows.
+
+Vérifications :
+
+```powershell
+flutter analyze
+flutter test
+```

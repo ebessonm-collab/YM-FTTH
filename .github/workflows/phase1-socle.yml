@@ -1,0 +1,78 @@
+name: Phase 1 socle
+
+on:
+  push:
+    branches: [main, 'cursor/**']
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgis/postgis:16-3.7
+        env:
+          POSTGRES_DB: moov_connect_test
+          POSTGRES_USER: moov
+          POSTGRES_PASSWORD: change_me_local_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U moov -d moov_connect_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, pgsql, mbstring, xml, curl, zip, bcmath, intl
+      - name: Installer les dépendances Laravel
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist
+      - name: Préparer PostGIS
+        run: |
+          PGPASSWORD=change_me_local_only psql -h 127.0.0.1 -U moov -d moov_connect_test -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+      - name: Tests API
+        working-directory: backend
+        env:
+          APP_ENV: testing
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: moov_connect_test
+          DB_USERNAME: moov
+          DB_PASSWORD: change_me_local_only
+        run: php artisan test
+
+  dashboard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web-dashboard/package-lock.json
+      - name: Installer, tester et construire le dashboard
+        working-directory: web-dashboard
+        run: |
+          npm ci
+          npm run test:unit -- --run
+          npm run build
+
+  mobile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Analyser et tester Flutter
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test

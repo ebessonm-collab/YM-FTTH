@@ -1,10 +1,10 @@
 # Architecture cible — Moov Connect AI
 
-**Phase :** 0 — Cadrage et initialisation  
-**Statut :** document de cadrage, aucune implémentation encore réalisée  
+**Phase :** 1 — Socle technique  
+**Statut :** architecture cible, socle Laravel / Vue.js / Flutter initialisé  
 **Référence :** [dossier de lancement](00-dossier-de-lancement.md), documents 3, 4, 8, 9 et 11
 
-Ce document décrit l'architecture visée. Il ne décrit pas un système déjà construit. Les squelettes Laravel, Flutter et Vue.js seront créés en Phase 1. Le serveur de mesure sera créé en Phase 3. Le moteur Python sera créé lorsque l'analyse le nécessitera.
+Ce document décrit l'architecture visée. En Phase 1, les squelettes Laravel, Flutter et Vue.js existent et communiquent via `GET /api/v1/health`. Le serveur de mesure sera créé en Phase 3. Le moteur Python sera créé lorsque l'analyse le nécessitera.
 
 ## 1. Principes
 
@@ -235,13 +235,20 @@ Justifications :
 - `measurement/` est ajouté parce que le document 3 en fait un composant obligatoire, distinct de Laravel.
 - Les migrations restent dans Laravel, conformément à l'écosystème du framework.
 
-## 10. Ce qui n'est pas encore construit
+## 10. État après la Phase 1
 
-À la fin de la Phase 0 :
+Construit :
 
-- aucun squelette Laravel, Flutter, Vue.js ou Python n'est généré ;
-- aucune API n'est implémentée ;
-- aucun test automatisé applicatif n'existe encore ;
-- Docker Compose PostgreSQL + PostGIS est préparé, sans application branchée.
+- Laravel 13 dans `backend/`, Sanctum, modules vides, health public minimal, meta protégé ;
+- Vue.js 3 dans `web-dashboard/`, page de socle ;
+- Flutter dans `mobile/`, écran de socle Android ;
+- PostgreSQL + PostGIS via `infra/docker-compose.yml`.
 
-La Phase 1 a pour livrable : les composants communiquent. Voir [06-suivi-fonctionnalites.md](06-suivi-fonctionnalites.md).
+Pas encore construit :
+
+- authentification complète ;
+- serveur de mesure ;
+- diagnostic, signalements, corrélation, dashboard métier ;
+- moteur Python.
+
+Voir [06-suivi-fonctionnalites.md](06-suivi-fonctionnalites.md) et [10-plan-et-criteres-acceptation.md](10-plan-et-criteres-acceptation.md).

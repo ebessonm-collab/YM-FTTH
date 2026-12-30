@@ -21,6 +21,8 @@ auth.json
 /backend/bootstrap/cache/*.php
 /backend/.phpunit.result.cache
 /backend/.phpunit.cache
+/backend/database/*.sqlite
+/backend/database/*.sqlite-journal
 Homestead.json
 Homestead.yaml
 
@@ -50,6 +52,7 @@ Homestead.yaml
 /web-dashboard/dist/
 /web-dashboard/dist-ssr/
 /web-dashboard/.vite/
+/web-dashboard/.vscode/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

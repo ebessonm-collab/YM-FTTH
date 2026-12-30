@@ -8,22 +8,30 @@ Le trafic de mesure ne passe pas par ce backend. Laravel crée la session, puis 
 
 ## État
 
-Phase 0 : dossier réservé, variables d'exemple dans [`.env.example`](.env.example).  
-Le projet Laravel n'est pas encore créé.
+Phase 1 : Laravel 13, PHP 8.5, PostgreSQL + PostGIS, Sanctum, endpoints de socle.
 
-## Phase 1
+- `GET /api/v1/health` : seul endpoint API public, minimal, limité en débit.
+- `GET /api/v1/meta` : protégé par Sanctum.
 
-- Créer le projet Laravel 13 dans ce dossier, compatible PHP 8.5.
-- Brancher PostgreSQL + PostGIS.
-- Copier `.env.example` vers `.env`, générer `APP_KEY`.
-- Exposer `GET /api/v1/health`.
-- Vérifier que l'API joint la base.
+Les modules métier existent comme dossiers, sans logique de Phase 2+.
 
-Commandes prévues, à exécuter en Phase 1 :
+## Lancement local
 
 ```powershell
 cd D:\PROJETS\YM-FTTH\backend
-php artisan serve
+copy .env.example .env
+composer install
+php artisan key:generate
+php artisan migrate
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Voir [docs/02-environnements.md](../docs/02-environnements.md) et [docs/04-contrats-api.md](../docs/04-contrats-api.md).
+Tests :
+
+```powershell
+php artisan test
+```
+
+Les tests utilisent PostgreSQL + PostGIS, base `moov_connect_test`.
+
+Voir [docs/04-contrats-api.md](../docs/04-contrats-api.md).

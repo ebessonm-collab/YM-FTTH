@@ -9,6 +9,7 @@ Fournir PostgreSQL + PostGIS pour le développement. Les autres composants seron
 - [`docker-compose.yml`](docker-compose.yml) : base PostGIS
 - [`.env.example`](.env.example) : identifiants locaux d'exemple
 - [`postgres/init/01-extensions.sql`](postgres/init/01-extensions.sql) : extensions PostGIS
+- [`postgres/init/02-test-database.sql`](postgres/init/02-test-database.sql) : base `moov_connect_test`
 
 ## Démarrage
 
@@ -32,6 +33,6 @@ Le mot de passe d'exemple doit être changé dans `.env`. Le fichier `.env` n'es
 
 ## Phase 1
 
-Brancher Laravel sur `127.0.0.1:5432`, base `moov_connect`, utilisateur `moov`, puis vérifier les migrations.
+Laravel se branche sur `127.0.0.1:5432`, base `moov_connect`, utilisateur `moov`. Les migrations activent PostGIS. Les tests utilisent `moov_connect_test`.
 
 Cette base locale ne contient aucune donnée Moov Africa.

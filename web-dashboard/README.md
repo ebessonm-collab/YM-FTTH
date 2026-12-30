@@ -4,19 +4,25 @@
 
 Interface des équipes : vue générale, alertes, cartographie, incidents et analyses. Elle consomme uniquement l'API Laravel.
 
-Les statistiques devront indiquer leur périmètre et leur période. Les données simulées devront être identifiées. Les prédictions resteront séparées des alertes et incidents confirmés.
-
 ## État
 
-Phase 0 : dossier réservé, variables d'exemple dans [`.env.example`](.env.example).  
-Le projet Vue.js n'est pas encore créé.
+Phase 1 : Vue.js 3, Vite et TypeScript. La page d'accueil « Dashboard opérateur — socle » appelle `GET /api/v1/health` et affiche clairement « données de démonstration / simulation ».
 
-## Phase 1
+Les écrans métier arrivent surtout en Phase 7.
 
-- Initialiser Vue.js 3 avec Vite dans ce dossier.
-- Appeler `GET /api/v1/health` et afficher l'état de l'API.
-- Les écrans métier arrivent surtout en Phase 7, après le socle, l'authentification et les premières données.
+## Lancement local
 
-URL locale prévue : `http://127.0.0.1:5173`.
+```powershell
+cd D:\PROJETS\YM-FTTH\web-dashboard
+copy .env.example .env
+npm install
+npm run dev
+```
 
-Voir [docs/02-environnements.md](../docs/02-environnements.md).
+URL locale : `http://127.0.0.1:5173`.
+
+Construction :
+
+```powershell
+npm run build
+```
