@@ -6,7 +6,9 @@ Interface des équipes : vue générale, alertes, cartographie, incidents et ana
 
 ## État
 
-Phase 5 : Vue.js 3, cookies Sanctum, file des signalements de zone, qualification selon le rôle, liste opérateur des tests. Les écrans métier complets restent en Phase 7.
+Phase 6 PR D : Vue.js 3, cookies Sanctum, file des signalements de zone, liste et détail des alertes candidates, qualification selon le rôle. Pas de carte. Les écrans métier complets restent en Phase 7.
+
+Une alerte simulée affiche « Simulation — données fictives » sur sa propre ligne. La liste n'utilise pas de bandeau global de simulation. La zone affichée est déclarée dans le profil : ce n'est pas une localisation physique vérifiée. Une alerte est un signal à qualifier, pas un incident confirmé. Les dates sont affichées en heure d'Abidjan (UTC). `sample_size` correspond aux abonnés évalués ; `distinct_subscribers` aux abonnés en anomalie.
 
 ## Lancement local
 

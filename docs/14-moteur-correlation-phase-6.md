@@ -1,6 +1,6 @@
 # Moteur de corrélation collective — Phase 6 PR B
 
-**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement.  
+**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement. La PR D affiche ces alertes dans le dashboard Vue.  
 **Base :** `main` au commit `43e04345`.  
 **Référence PR A :** [13-fondations-correlation-phase-6.md](13-fondations-correlation-phase-6.md).
 
@@ -195,8 +195,36 @@ Chaque alerte porte `zone_declaree_profil` : la zone vient du profil déclaré, 
 
 Les seuils 10 / 40 % / 15 min / 5 min et les paramètres de persistance restent expérimentaux.
 
-## 11. Hors périmètre
+## 11. PR D — dashboard Vue minimal
+
+Le dashboard consomme uniquement l'API opérateur existante, avec la session cookie Sanctum.
+
+- `/alerts` : liste des alertes visibles selon le rôle ;
+- `/alerts/:id` : preuves agrégées, observations, journal `alert_events`, provenance de zone ;
+- la preuve affichée est celle dont `payload.window_ended_at` correspond à l'observation la plus récente ; l'API n'expose pas de date propre sur `evidence` ;
+- une transition de statut n'est affichée que si `from_status` et `to_status` diffèrent ;
+- confirmation et rejet réservés aux permissions `alerts.confirm` et `alerts.reject` ;
+- l'analyste lit seulement ;
+- une alerte simulée affiche « Simulation — données fictives » sur sa ligne de liste, et en bandeau de détail seulement si `is_simulated === true` ;
+- la liste n'affiche pas de bandeau global de simulation, afin de ne pas laisser croire que toutes les alertes sont fictives ;
+- `meta.demo_mode` n'est jamais utilisé pour déduire qu'une alerte est simulée ;
+- la zone reste déclarative : « Zone déclarée dans le profil — ce n'est pas une localisation physique vérifiée. » ;
+- une alerte reste un signal à qualifier, jamais un incident confirmé ;
+- les seuils restent expérimentaux ;
+- les codes API restent inchangés ; le dashboard affiche des libellés français ;
+- `sample_size` est affiché comme « Abonnés évalués » ; `distinct_subscribers` comme « Abonnés en anomalie » ;
+- les dates ISO UTC de l'API sont affichées en heure d'Abidjan (UTC).
+
+Aucun nom, e-mail ou téléphone d'abonné n'est affiché. Il n'y a pas de carte.
+
+### Décision de conception — passage simulé → réel
+
+Cette règle n'est pas appliquée dans le backend de la PR D. Elle devra l'être avant toute activation opérationnelle.
+
+Si un épisode actif change de source, de données simulées vers des données réelles ou l'inverse, l'épisode en cours doit être clos. Un nouvel épisode distinct doit alors s'ouvrir avec `status=a_qualifier`. Les deux natures de données ne doivent pas rester fusionnées dans le même épisode.
+
+## 12. Hors périmètre
 
 - transformation alerte → incident ;
-- dashboard Vue et carte (PR D / Phase 7) ;
+- carte et dashboard métier complet (Phase 7) ;
 - notifications externes.
