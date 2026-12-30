@@ -116,6 +116,7 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 
 | Élément | État |
 | --- | --- |
+| Fondations PR A | en cours | modèles, paramètres, épisodes, index, permissions ; détection non activée |
 | Regroupement par zone et période | non commencée |
 | Comptage d'abonnés distincts | non commencée |
 | Contrôle des serveurs de mesure | non commencée |

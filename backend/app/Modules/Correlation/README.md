@@ -1,6 +1,9 @@
 # Module Correlation
 
-Dossier réservé du monolithe modulaire Laravel.
+Préparation Phase 6 — PR A.
 
-Phase 1 : structure uniquement. Aucune règle métier de ce module n'est implémentée ici.
-Voir docs/01-architecture.md et docs/08-modules-et-dependances.md.
+Ce module prépare les paramètres de corrélation et les structures d'épisodes.
+Il ne détecte pas encore d'anomalie collective et ne génère aucune alerte.
+
+Les valeurs 10 abonnés et 40 % sont des paramètres expérimentaux configurables.
+Ce ne sont pas des seuils officiels de Moov Africa.

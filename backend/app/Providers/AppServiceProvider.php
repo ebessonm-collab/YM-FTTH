@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Alert;
 use App\Models\Incident;
 use App\Models\UserReport;
+use App\Policies\AlertPolicy;
 use App\Policies\IncidentPolicy;
 use App\Policies\UserReportPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -28,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(UserReport::class, UserReportPolicy::class);
         Gate::policy(Incident::class, IncidentPolicy::class);
+        Gate::policy(Alert::class, AlertPolicy::class);
 
         RateLimiter::for('health', function (Request $request) {
             $perMinute = max(1, (int) config('moov.health_rate_limit_per_minute', 30));

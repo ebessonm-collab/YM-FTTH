@@ -34,6 +34,10 @@ class PermissionCatalog
 
     public const ALERTS_READ = 'alerts.read';
 
+    public const ALERTS_READ_ZONE = 'alerts.read.zone';
+
+    public const ALERTS_READ_ALL = 'alerts.read.all';
+
     public const ALERTS_CONFIRM = 'alerts.confirm';
 
     public const ALERTS_REJECT = 'alerts.reject';
@@ -79,6 +83,8 @@ class PermissionCatalog
             self::REPORTS_READ_ALL => 'Lire les signalements de toutes les zones',
             self::REPORTS_QUALIFY => 'Qualifier un signalement',
             self::ALERTS_READ => 'Lire les alertes',
+            self::ALERTS_READ_ZONE => 'Lire les alertes de son périmètre géographique',
+            self::ALERTS_READ_ALL => 'Lire les alertes de toutes les zones',
             self::ALERTS_CONFIRM => 'Confirmer une alerte',
             self::ALERTS_REJECT => 'Rejeter une alerte',
             self::INCIDENTS_READ => 'Lire les incidents opérateur',
@@ -124,6 +130,10 @@ class PermissionCatalog
                     self::TESTS_READ_ZONE,
                     self::INCIDENTS_READ,
                     self::DIAGNOSIS_READ_ZONE,
+                    self::ALERTS_READ,
+                    self::ALERTS_READ_ZONE,
+                    self::ALERTS_CONFIRM,
+                    self::ALERTS_REJECT,
                 ],
             ],
             'analyst' => [
@@ -135,8 +145,7 @@ class PermissionCatalog
                     self::TESTS_READ_ZONE,
                     self::DIAGNOSIS_READ_ZONE,
                     self::ALERTS_READ,
-                    self::ALERTS_CONFIRM,
-                    self::ALERTS_REJECT,
+                    self::ALERTS_READ_ZONE,
                     self::INCIDENTS_READ,
                     self::INCIDENTS_CREATE_FROM_ALERT,
                 ],
@@ -150,6 +159,9 @@ class PermissionCatalog
                     self::REPORTS_QUALIFY,
                     self::TESTS_READ_ZONE,
                     self::ALERTS_READ,
+                    self::ALERTS_READ_ZONE,
+                    self::ALERTS_CONFIRM,
+                    self::ALERTS_REJECT,
                     self::INCIDENTS_READ,
                     self::INCIDENTS_CREATE_MANUAL,
                     self::INCIDENTS_ASSIGN,

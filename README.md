@@ -69,6 +69,7 @@ YM-FTTH/
 | [docs/10-plan-et-criteres-acceptation.md](docs/10-plan-et-criteres-acceptation.md) | Plan et critères de chaque phase |
 | [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md) | Conception validée du moteur de diagnostic |
 | [docs/12-conception-signalements.md](docs/12-conception-signalements.md) | Conception validée des signalements |
+| [docs/13-fondations-correlation-phase-6.md](docs/13-fondations-correlation-phase-6.md) | Fondations Phase 6 PR A, détection non activée |
 | [docs/comptes-rendus/phase-5.md](docs/comptes-rendus/phase-5.md) | Compte rendu Phase 5 |
 | [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
 | [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
@@ -90,7 +91,9 @@ YM-FTTH/
 
 **Phase 4 — faite :** moteur de diagnostic Laravel, règles R1 à R10, confiance explicable, `GET /api/v1/tests/{id}/diagnosis`, affichage Flutter et consultation dashboard en lecture seule.
 
-**Phase 5 — faite, en attente de relecture :** cycle de vie des signalements, feedback diagnostic, liste opérateur des tests, notifications in-app. Voir [docs/comptes-rendus/phase-5.md](docs/comptes-rendus/phase-5.md).
+**Phase 5 — faite :** cycle de vie des signalements, feedback diagnostic, liste opérateur des tests, notifications in-app. Voir [docs/comptes-rendus/phase-5.md](docs/comptes-rendus/phase-5.md).
+
+**Phase 6 — PR A :** fondations de corrélation préparées, détection non activée. Voir [docs/13-fondations-correlation-phase-6.md](docs/13-fondations-correlation-phase-6.md).
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 

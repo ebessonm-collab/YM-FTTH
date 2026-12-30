@@ -239,3 +239,5 @@ Conception Phase 5 validée par Martial le 30 décembre 2026, détaillée dans [
 35. **Zone manquante** : `non_affecte`, jamais de zone arbitraire, file réservée au rôle global. **Validé.**
 
 Implémentation Phase 5 : le cycle de vie des signalements suit ces décisions. Décision de Martial sur la PR #8 : le sélecteur de pièces jointes Flutter est différé à la Phase 8. La conservation RGPD de `report_events` reste à valider avant la Phase 9.
+
+Phase 6 PR A : l'analyste est en lecture seule sur les alertes. Support, superviseur et administrateur portent les permissions de qualification. Les valeurs 10 et 40 % sont expérimentales. La détection collective n'est pas encore active.
