@@ -4,6 +4,7 @@ import 'auth_api.dart';
 import 'config.dart';
 import 'health_api.dart';
 import 'measurement_api.dart';
+import 'wifi_info.dart';
 
 void main() {
   runApp(const MoovConnectApp());
@@ -360,11 +361,15 @@ class _HomePageState extends State<HomePage> {
                 'Latence médiane : ${_lastRun!.rttMs.toStringAsFixed(2)} ms',
               ),
               Text(
-                _lastRun!.jitterAvailable
-                    ? 'Jitter HTTP : ${_lastRun!.jitterMs!.toStringAsFixed(2)} ms'
-                    : 'Jitter : non disponible',
+                _lastRun!.httpResponseTimeVariationAvailable
+                    ? 'Variation du temps de réponse HTTP : ${_lastRun!.httpResponseTimeVariationMs!.toStringAsFixed(2)} ms'
+                    : 'Variation du temps de réponse HTTP : non disponible',
+              ),
+              const Text(
+                'Cet indicateur n’est pas un jitter réseau au sens strict.',
               ),
               const Text('Perte de paquets : non disponible'),
+              Text(_wifiSummary(_lastRun!.wifi)),
             ],
             const SizedBox(height: 16),
             const Text('Historique de vos tests'),
@@ -380,7 +385,8 @@ class _HomePageState extends State<HomePage> {
                       : 'Desc. ${item.downloadMbps!.toStringAsFixed(2)} Mbit/s · '
                             'Mont. ${item.uploadMbps?.toStringAsFixed(2) ?? 'n/d'} Mbit/s · '
                             'RTT ${item.rttMs?.toStringAsFixed(2) ?? 'n/d'} ms · '
-                            'Perte : ${item.packetLossAvailable ? (item.packetLossLabel ?? '') : 'non disponible'}',
+                            'Perte : non disponible'
+                            '${item.wifiRssiDbm == null ? '' : ' · RSSI ${item.wifiRssiDbm} dBm'}',
                 ),
               ),
             ),
@@ -388,5 +394,21 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
+  }
+
+  String _wifiSummary(WifiSnapshot wifi) {
+    if (!wifi.available) {
+      return 'Wi-Fi : ${wifi.collectionStatus}';
+    }
+    final parts = <String>[
+      'état ${wifi.connectionState}',
+      if (wifi.rssiStatus == 'available' && wifi.rssiDbm != null)
+        'RSSI ${wifi.rssiDbm} dBm',
+      if (wifi.linkSpeedStatus == 'available' && wifi.linkSpeedMbps != null)
+        'liaison ${wifi.linkSpeedMbps} Mbit/s',
+      if (wifi.bandStatus == 'available' && wifi.bandGhz != null)
+        'bande ${wifi.bandGhz} GHz',
+    ];
+    return 'Wi-Fi : ${parts.join(' · ')}';
   }
 }

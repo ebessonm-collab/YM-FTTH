@@ -107,6 +107,17 @@ class DemoDataSeeder extends Seeder
                     'source' => 'seed',
                 ],
             );
+
+            if ($account['role'] === 'subscriber') {
+                UserConsent::query()->updateOrCreate(
+                    ['user_id' => $user->id, 'consent_type' => 'measurements'],
+                    [
+                        'granted' => true,
+                        'granted_at' => now(),
+                        'source' => 'seed',
+                    ],
+                );
+            }
         }
     }
 }

@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\NetworkMeasurement;
 use App\Models\TestServer;
 use App\Models\TestSession;
-use App\Models\WifiMeasurement;
 use App\Services\MeasurementTokenService;
 use App\Support\ApiResponse;
 use App\Support\AuditLogger;
 use App\Support\PermissionCatalog;
+use App\Support\WifiMeasurementRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +19,10 @@ use RuntimeException;
 
 class TestSessionController extends Controller
 {
-    public function __construct(private readonly MeasurementTokenService $tokens)
-    {
+    public function __construct(
+        private readonly MeasurementTokenService $tokens,
+        private readonly WifiMeasurementRecorder $wifiRecorder,
+    ) {
     }
 
     public function store(Request $request): JsonResponse
@@ -144,17 +146,36 @@ class TestSessionController extends Controller
             'network.download_mbps' => ['required', 'numeric', 'min:0', 'max:10000'],
             'network.upload_mbps' => ['required', 'numeric', 'min:0', 'max:10000'],
             'network.rtt_ms' => ['required', 'numeric', 'min:0', 'max:10000'],
+            'network.http_response_time_variation_ms' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'network.http_response_time_variation_available' => ['required_without:network.jitter_available', 'boolean'],
             'network.jitter_ms' => ['nullable', 'numeric', 'min:0', 'max:10000'],
-            'network.jitter_available' => ['required', 'boolean'],
+            'network.jitter_available' => ['nullable', 'boolean'],
             'network.packet_loss_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'network.packet_loss_available' => ['required', 'boolean'],
             'network.packet_loss_unavailable_reason' => ['nullable', 'string', 'max:80'],
             'network.server_response_quality' => ['nullable', 'string', 'max:30'],
             'wifi' => ['nullable', 'array'],
             'wifi.available' => ['nullable', 'boolean'],
+            'wifi.collection_status' => ['nullable', 'string', 'max:40'],
+            'wifi.connection_state' => ['nullable', 'string', 'max:40'],
+            'wifi.connection_state_status' => ['nullable', 'string', 'max:40'],
+            'wifi.connection_state_source' => ['nullable', 'string', 'max:60'],
             'wifi.rssi_dbm' => ['nullable', 'integer', 'min:-120', 'max:0'],
+            'wifi.rssi_status' => ['nullable', 'string', 'max:40'],
+            'wifi.rssi_source' => ['nullable', 'string', 'max:60'],
+            'wifi.link_speed_mbps' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'wifi.link_speed_status' => ['nullable', 'string', 'max:40'],
+            'wifi.link_speed_source' => ['nullable', 'string', 'max:60'],
+            'wifi.frequency_mhz' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'wifi.frequency_status' => ['nullable', 'string', 'max:40'],
+            'wifi.frequency_source' => ['nullable', 'string', 'max:60'],
             'wifi.band_ghz' => ['nullable', 'numeric', 'min:0', 'max:10'],
+            'wifi.band_status' => ['nullable', 'string', 'max:40'],
+            'wifi.band_source' => ['nullable', 'string', 'max:60'],
             'wifi.ssid_collected' => ['nullable', 'boolean'],
+            'wifi.bssid_collected' => ['nullable', 'boolean'],
+            'wifi.ssid' => ['nullable'],
+            'wifi.bssid' => ['nullable'],
             'conditions' => ['nullable', 'array'],
             'conditions.connection_type' => ['nullable', 'string', 'max:30'],
             'conditions.app_version' => ['nullable', 'string', 'max:30'],
@@ -193,58 +214,48 @@ class TestSessionController extends Controller
             return ApiResponse::error('unauthenticated', 'Jeton de mesure invalide.', 401);
         }
 
-        $network = $validated['network'];
+        $network = $this->normalizeNetwork($validated['network']);
         $packetLossAvailable = (bool) $network['packet_loss_available'];
-        if (! $packetLossAvailable && array_key_exists('packet_loss_pct', $network) && $network['packet_loss_pct'] !== null) {
+        if ($packetLossAvailable) {
+            return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
+                'network.packet_loss_available' => ['La perte de paquets reste non disponible tant qu\'une méthode UDP ou ICMP fiable n\'est pas implémentée. Elle ne peut pas être déduite des échanges HTTP/TCP.'],
+            ]);
+        }
+        if (array_key_exists('packet_loss_pct', $network) && $network['packet_loss_pct'] !== null) {
             return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
                 'network.packet_loss_pct' => ['La perte de paquets ne peut pas être renseignée si elle n\'est pas disponible.'],
             ]);
         }
-        if ($packetLossAvailable && ($network['packet_loss_pct'] ?? null) === null) {
+
+        $variationAvailable = (bool) $network['http_response_time_variation_available'];
+        if (! $variationAvailable && ($network['http_response_time_variation_ms'] ?? null) !== null) {
             return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
-                'network.packet_loss_pct' => ['Une valeur est requise lorsque la perte de paquets est disponible.'],
+                'network.http_response_time_variation_ms' => ['La variation du temps de réponse HTTP ne peut pas être renseignée si elle n\'est pas disponible.'],
             ]);
         }
 
-        $jitterAvailable = (bool) $network['jitter_available'];
-        if (! $jitterAvailable && ($network['jitter_ms'] ?? null) !== null) {
-            return ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422, [
-                'network.jitter_ms' => ['Le jitter ne peut pas être renseigné s\'il n\'est pas disponible.'],
-            ]);
-        }
+        $wifiPayload = $this->wifiRecorder->normalize($request->user(), $request->input('wifi', []) ?? []);
 
-        DB::transaction(function () use ($session, $validated, $network, $packetLossAvailable, $jitterAvailable): void {
+        DB::transaction(function () use ($session, $validated, $network, $variationAvailable, $wifiPayload): void {
             NetworkMeasurement::query()->updateOrCreate(
                 ['test_session_id' => $session->id],
                 [
                     'download_mbps' => $network['download_mbps'],
                     'upload_mbps' => $network['upload_mbps'],
                     'rtt_ms' => $network['rtt_ms'],
-                    'jitter_ms' => $jitterAvailable ? ($network['jitter_ms'] ?? null) : null,
-                    'jitter_available' => $jitterAvailable,
-                    'jitter_method' => $jitterAvailable ? 'http_rtt_mean_absolute_consecutive_difference' : null,
-                    'packet_loss_pct' => $packetLossAvailable ? $network['packet_loss_pct'] : null,
-                    'packet_loss_available' => $packetLossAvailable,
-                    'packet_loss_unavailable_reason' => $packetLossAvailable
-                        ? null
-                        : ($network['packet_loss_unavailable_reason'] ?? 'http_tcp_cannot_establish_packet_loss'),
+                    'http_response_time_variation_ms' => $variationAvailable ? ($network['http_response_time_variation_ms'] ?? null) : null,
+                    'http_response_time_variation_available' => $variationAvailable,
+                    'http_response_time_variation_method' => $variationAvailable ? 'http_response_time_mean_absolute_consecutive_difference' : null,
+                    'packet_loss_pct' => null,
+                    'packet_loss_available' => false,
+                    'packet_loss_unavailable_reason' => $network['packet_loss_unavailable_reason'] ?? 'http_tcp_cannot_establish_packet_loss',
                     'server_response_quality' => $network['server_response_quality'] ?? 'ok',
                     'source' => 'prototype_measurement',
                     'is_simulated' => false,
                 ],
             );
 
-            $wifi = $validated['wifi'] ?? [];
-            WifiMeasurement::query()->updateOrCreate(
-                ['test_session_id' => $session->id],
-                [
-                    'available' => (bool) ($wifi['available'] ?? false),
-                    'rssi_dbm' => $wifi['rssi_dbm'] ?? null,
-                    'band_ghz' => $wifi['band_ghz'] ?? null,
-                    'ssid_collected' => false,
-                    'is_simulated' => false,
-                ],
-            );
+            $this->wifiRecorder->persist($session->id, $wifiPayload);
 
             $session->forceFill([
                 'status' => 'completed',
@@ -285,6 +296,22 @@ class TestSessionController extends Controller
     }
 
     /**
+     * @param  array<string, mixed>  $network
+     * @return array<string, mixed>
+     */
+    private function normalizeNetwork(array $network): array
+    {
+        if (! array_key_exists('http_response_time_variation_available', $network) && array_key_exists('jitter_available', $network)) {
+            $network['http_response_time_variation_available'] = $network['jitter_available'];
+        }
+        if (! array_key_exists('http_response_time_variation_ms', $network) && array_key_exists('jitter_ms', $network)) {
+            $network['http_response_time_variation_ms'] = $network['jitter_ms'];
+        }
+
+        return $network;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function sessionPayload(TestSession $session, ?string $token = null): array
@@ -312,26 +339,23 @@ class TestSessionController extends Controller
                 'download_mbps' => $measurement->download_mbps,
                 'upload_mbps' => $measurement->upload_mbps,
                 'rtt_ms' => $measurement->rtt_ms,
-                'jitter_ms' => $measurement->jitter_available ? $measurement->jitter_ms : null,
-                'jitter_available' => $measurement->jitter_available,
-                'jitter_method' => $measurement->jitter_method,
-                'packet_loss_pct' => $measurement->packet_loss_available ? $measurement->packet_loss_pct : null,
-                'packet_loss_available' => $measurement->packet_loss_available,
-                'packet_loss_unavailable_reason' => $measurement->packet_loss_unavailable_reason,
-                'packet_loss_label' => $measurement->packet_loss_available ? null : 'non disponible',
+                'http_response_time_variation_ms' => $measurement->http_response_time_variation_available ? $measurement->http_response_time_variation_ms : null,
+                'http_response_time_variation_available' => $measurement->http_response_time_variation_available,
+                'http_response_time_variation_method' => $measurement->http_response_time_variation_method,
+                'http_response_time_variation_label' => 'variation du temps de réponse HTTP',
+                'http_response_time_variation_notice' => 'Indicateur complémentaire issu de la variation des temps de réponse HTTP. Ce n\'est pas un jitter réseau au sens strict.',
+                'packet_loss_pct' => null,
+                'packet_loss_available' => false,
+                'packet_loss_unavailable_reason' => $measurement->packet_loss_unavailable_reason ?? 'http_tcp_cannot_establish_packet_loss',
+                'packet_loss_label' => 'non disponible',
                 'server_response_quality' => $measurement->server_response_quality,
                 'source' => $measurement->source,
                 'is_simulated' => $measurement->is_simulated,
                 'disclaimer' => 'Mesure de bout en bout depuis le téléphone vers le serveur du prototype. Ce n\'est pas une mesure officielle de Moov Africa.',
             ],
-            'wifi' => $wifi === null ? null : [
-                'available' => $wifi->available,
-                'rssi_dbm' => $wifi->rssi_dbm,
-                'band_ghz' => $wifi->band_ghz,
-                'ssid_collected' => $wifi->ssid_collected,
-            ],
+            'wifi' => $this->wifiRecorder->toApi($wifi),
             'diagnosis' => null,
-            'diagnosis_notice' => 'Le diagnostic sera produit en Phase 4. Aucune conclusion n\'est établie à partir de cette seule mesure.',
+            'diagnosis_notice' => 'Le diagnostic sera produit en Phase 4, après validation de la conception. Aucune conclusion n\'est établie à partir de cette seule mesure.',
         ];
 
         if ($token !== null) {

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'config.dart';
 import 'token_store.dart';
+import 'wifi_info.dart';
 
 class TestSessionSummary {
   const TestSessionSummary({
@@ -18,10 +19,16 @@ class TestSessionSummary {
     this.downloadMbps,
     this.uploadMbps,
     this.rttMs,
-    this.jitterMs,
-    this.jitterAvailable = false,
+    this.httpResponseTimeVariationMs,
+    this.httpResponseTimeVariationAvailable = false,
     this.packetLossAvailable = false,
     this.packetLossLabel,
+    this.wifiAvailable = false,
+    this.wifiCollectionStatus,
+    this.wifiRssiDbm,
+    this.wifiLinkSpeedMbps,
+    this.wifiBandGhz,
+    this.wifiConnectionState,
   });
 
   final String id;
@@ -33,10 +40,16 @@ class TestSessionSummary {
   final double? downloadMbps;
   final double? uploadMbps;
   final double? rttMs;
-  final double? jitterMs;
-  final bool jitterAvailable;
+  final double? httpResponseTimeVariationMs;
+  final bool httpResponseTimeVariationAvailable;
   final bool packetLossAvailable;
   final String? packetLossLabel;
+  final bool wifiAvailable;
+  final String? wifiCollectionStatus;
+  final int? wifiRssiDbm;
+  final int? wifiLinkSpeedMbps;
+  final double? wifiBandGhz;
+  final String? wifiConnectionState;
 }
 
 class MeasurementRunResult {
@@ -45,18 +58,20 @@ class MeasurementRunResult {
     required this.downloadMbps,
     required this.uploadMbps,
     required this.rttMs,
-    required this.jitterAvailable,
+    required this.httpResponseTimeVariationAvailable,
     required this.packetLossAvailable,
-    this.jitterMs,
+    required this.wifi,
+    this.httpResponseTimeVariationMs,
   });
 
   final TestSessionSummary session;
   final double downloadMbps;
   final double uploadMbps;
   final double rttMs;
-  final bool jitterAvailable;
-  final double? jitterMs;
+  final bool httpResponseTimeVariationAvailable;
+  final double? httpResponseTimeVariationMs;
   final bool packetLossAvailable;
+  final WifiSnapshot wifi;
 }
 
 class MeasurementApi {
@@ -65,15 +80,18 @@ class MeasurementApi {
     String? apiBaseUrl,
     String? measurementBaseUrl,
     TokenStore? tokenStore,
+    WifiCollector? wifiCollector,
   }) : _client = client ?? http.Client(),
        _apiBaseUrl = apiBaseUrl ?? AppConfig.apiBaseUrl,
        _measurementBaseUrl = measurementBaseUrl ?? AppConfig.measurementBaseUrl,
-       _tokenStore = tokenStore ?? SecureTokenStore();
+       _tokenStore = tokenStore ?? SecureTokenStore(),
+       _wifiCollector = wifiCollector ?? AndroidWifiCollector();
 
   final http.Client _client;
   final String _apiBaseUrl;
   final String _measurementBaseUrl;
   final TokenStore _tokenStore;
+  final WifiCollector _wifiCollector;
 
   Future<List<TestSessionSummary>> history() async {
     final token = await _requireUserToken();
@@ -129,9 +147,15 @@ class MeasurementApi {
     if (rtts.isEmpty) {
       throw Exception('Aucun échantillon de latence n’a pu être mesuré.');
     }
-    final jitter = _jitterFrom(List<double>.from(rtts));
+    final variation = _httpResponseTimeVariationFrom(List<double>.from(rtts));
     final ordered = List<double>.from(rtts)..sort();
     final rttMs = ordered[ordered.length ~/ 2];
+    WifiSnapshot wifi;
+    try {
+      wifi = await _wifiCollector.collect();
+    } catch (_) {
+      wifi = WifiSnapshot.unavailable('error');
+    }
 
     final downloadBytesTarget = min(downloadMax, 8 * 1024 * 1024);
     final downloadWatch = Stopwatch()..start();
@@ -174,23 +198,23 @@ class MeasurementApi {
         'download_mbps': double.parse(downloadMbps.toStringAsFixed(2)),
         'upload_mbps': double.parse(uploadMbps.toStringAsFixed(2)),
         'rtt_ms': double.parse(rttMs.toStringAsFixed(2)),
-        'jitter_ms': jitter == null
+        'http_response_time_variation_ms': variation == null
             ? null
-            : double.parse(jitter.toStringAsFixed(2)),
-        'jitter_available': jitter != null,
+            : double.parse(variation.toStringAsFixed(2)),
+        'http_response_time_variation_available': variation != null,
         'packet_loss_pct': null,
         'packet_loss_available': false,
         'packet_loss_unavailable_reason':
             'http_tcp_cannot_establish_packet_loss',
         'server_response_quality': 'ok',
       },
-      'wifi': {
-        'available': false,
-        'rssi_dbm': null,
-        'band_ghz': null,
-        'ssid_collected': false,
+      'wifi': wifi.toJson(),
+      'conditions': {
+        'connection_type': wifi.connectionState == 'connected'
+            ? 'wifi'
+            : 'unknown',
+        'app_version': '0.3.1',
       },
-      'conditions': {'connection_type': 'unknown', 'app_version': '0.3.0'},
     }, userToken);
 
     if (stored is! Map<String, dynamic>) {
@@ -202,13 +226,14 @@ class MeasurementApi {
       downloadMbps: downloadMbps,
       uploadMbps: uploadMbps,
       rttMs: rttMs,
-      jitterAvailable: jitter != null,
-      jitterMs: jitter,
+      httpResponseTimeVariationAvailable: variation != null,
+      httpResponseTimeVariationMs: variation,
       packetLossAvailable: false,
+      wifi: wifi,
     );
   }
 
-  double? _jitterFrom(List<double> rtts) {
+  double? _httpResponseTimeVariationFrom(List<double> rtts) {
     if (rtts.length < 2) {
       return null;
     }
@@ -340,6 +365,7 @@ class MeasurementApi {
   TestSessionSummary _summaryFrom(Map<String, dynamic> raw) {
     final server = raw['server'];
     final measurement = raw['measurement'];
+    final wifi = raw['wifi'];
     return TestSessionSummary(
       id: '${raw['id']}',
       status: '${raw['status'] ?? ''}',
@@ -360,19 +386,45 @@ class MeasurementApi {
       rttMs: measurement is Map<String, dynamic>
           ? _asDouble(measurement['rtt_ms'])
           : null,
-      jitterMs: measurement is Map<String, dynamic>
-          ? _asDouble(measurement['jitter_ms'])
+      httpResponseTimeVariationMs: measurement is Map<String, dynamic>
+          ? _asDouble(
+              measurement['http_response_time_variation_ms'] ??
+                  measurement['jitter_ms'],
+            )
           : null,
-      jitterAvailable:
+      httpResponseTimeVariationAvailable:
           measurement is Map<String, dynamic> &&
-          measurement['jitter_available'] == true,
-      packetLossAvailable:
-          measurement is Map<String, dynamic> &&
-          measurement['packet_loss_available'] == true,
-      packetLossLabel: measurement is Map<String, dynamic>
-          ? measurement['packet_loss_label'] as String?
-          : 'non disponible',
+          (measurement['http_response_time_variation_available'] == true ||
+              measurement['jitter_available'] == true),
+      packetLossAvailable: false,
+      packetLossLabel: 'non disponible',
+      wifiAvailable: wifi is Map<String, dynamic> && wifi['available'] == true,
+      wifiCollectionStatus: wifi is Map<String, dynamic>
+          ? wifi['collection_status'] as String?
+          : null,
+      wifiRssiDbm: wifi is Map<String, dynamic>
+          ? _asInt(wifi['rssi_dbm'])
+          : null,
+      wifiLinkSpeedMbps: wifi is Map<String, dynamic>
+          ? _asInt(wifi['link_speed_mbps'])
+          : null,
+      wifiBandGhz: wifi is Map<String, dynamic>
+          ? _asDouble(wifi['band_ghz'])
+          : null,
+      wifiConnectionState: wifi is Map<String, dynamic>
+          ? wifi['connection_state'] as String?
+          : null,
     );
+  }
+
+  int? _asInt(dynamic value) {
+    if (value is int) {
+      return value;
+    }
+    if (value is num) {
+      return value.toInt();
+    }
+    return null;
   }
 
   double? _asDouble(dynamic value) {

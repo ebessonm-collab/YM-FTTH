@@ -61,6 +61,15 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(TestSession::class);
     }
 
+    public function hasGrantedConsent(string $consentType): bool
+    {
+        $this->loadMissing('consents');
+
+        return $this->consents->contains(
+            fn (UserConsent $consent) => $consent->consent_type === $consentType && $consent->granted,
+        );
+    }
+
     public function hasRole(string $role): bool
     {
         return $this->roles->contains(fn (Role $item) => $item->name === $role);

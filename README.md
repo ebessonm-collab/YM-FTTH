@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phase 3 terminée (serveur de mesure Go, sessions de test, collecte réelle et historique). Le diagnostic n'est pas encore implémenté.
+- **État :** Phase 3 terminée. Préparation Phase 4 en cours : indicateurs honnêtes, collecte Wi-Fi facultative, conception du moteur de diagnostic. Le moteur n'est pas encore codé.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -67,10 +67,12 @@ YM-FTTH/
 | [docs/08-modules-et-dependances.md](docs/08-modules-et-dependances.md) | Modules et dépendances |
 | [docs/09-modele-conceptuel.md](docs/09-modele-conceptuel.md) | Modèle conceptuel |
 | [docs/10-plan-et-criteres-acceptation.md](docs/10-plan-et-criteres-acceptation.md) | Plan et critères de chaque phase |
+| [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md) | Conception du moteur de diagnostic, à valider avant le code |
 | [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
 | [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
 | [docs/comptes-rendus/phase-2.md](docs/comptes-rendus/phase-2.md) | Compte rendu Phase 2 |
 | [docs/comptes-rendus/phase-3.md](docs/comptes-rendus/phase-3.md) | Compte rendu Phase 3 |
+| [docs/comptes-rendus/phase-4-preparation.md](docs/comptes-rendus/phase-4-preparation.md) | Compte rendu préparation Phase 4 |
 
 ## État d'avancement
 
@@ -81,6 +83,8 @@ YM-FTTH/
 **Phase 2 — faite :** schéma métier initial, inscription, connexion Flutter par jeton, connexion dashboard par cookies Sanctum, rôles, permissions, profil et consentements.
 
 **Phase 3 — faite :** serveur de mesure Go dans Docker, sessions de test, jetons temporaires, collecte réelle, enregistrement et historique abonné.
+
+**Préparation Phase 4 — en cours de validation :** perte de paquets toujours « non disponible », variation du temps de réponse HTTP nommée explicitement, collecte Wi-Fi facultative sans SSID/BSSID, conception du moteur dans [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md). Le code du moteur attend la validation de Martial.
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 
@@ -284,6 +288,13 @@ Dans `backend/.env`, `MEASUREMENT_PUBLIC_BASE_URL=http://10.0.2.2:8085`, puis `p
 
 Le téléphone, l'émulateur et le PC n'utilisent pas la même URL. Ne pas laisser `localhost` dans la configuration mobile.
 
+| Client | API | Mesure |
+| --- | --- | --- |
+| Émulateur Android | `http://10.0.2.2:8000/api/v1` | `http://10.0.2.2:8085` |
+| Téléphone physique | `http://IP_LOCALE_DU_PC:8000/api/v1` | `http://IP_LOCALE_DU_PC:8085` |
+
+En production, l'API et le serveur de mesure sont publiés en HTTPS. HTTP en clair reste réservé au développement local. `MEASUREMENT_PUBLIC_BASE_URL` doit alors être l'URL HTTPS vue par le téléphone.
+
 ### Comptes de démonstration locaux
 
 Ces comptes sont fictifs, seedés uniquement en local, et distincts des comptes réels. Le mot de passe local est `DEMO_ACCOUNT_PASSWORD` dans `backend/.env`. La valeur d'exemple `DemoLocalOnly-2026!` ne doit servir que sur la machine de développement. Elle n'est pas un secret de production et ne doit pas être réutilisée ailleurs.
@@ -303,6 +314,9 @@ Le dashboard refuse les comptes abonnés. L'application mobile est destinée aux
 
 - Un test depuis le téléphone n'est pas une mesure officielle de Moov.
 - Une hypothèse n'est pas une panne confirmée.
+- La perte de paquets reste « non disponible » tant qu'une méthode UDP ou ICMP fiable n'existe pas.
+- La variation du temps de réponse HTTP n'est pas un jitter réseau au sens strict.
+- Le SSID et le BSSID ne sont pas collectés.
 - Une donnée simulée est affichée comme simulée.
 - Signalement, alerte et incident restent distincts.
 - `GET /api/v1/health` reste public, minimal et limité en débit. Les routes publiques d'authentification sont limitées. Le reste de l'API exige Sanctum.

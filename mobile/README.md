@@ -8,7 +8,7 @@ Un résultat mesuré depuis le téléphone n'est pas une mesure officielle de Mo
 
 ## État
 
-Phase 3 : connexion par jeton Bearer Sanctum, lecture de la santé, lancement d'un test réel vers le serveur Go, historique.
+Préparation Phase 4 : connexion par jeton Bearer Sanctum, test réel vers le serveur Go, historique, collecte Wi-Fi facultative (RSSI, liaison, fréquence/bande, état). SSID et BSSID non collectés. La perte de paquets reste « non disponible ».
 
 URL par défaut sur émulateur Android : `http://10.0.2.2:8000/api/v1` et `http://10.0.2.2:8085`.
 

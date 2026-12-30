@@ -2,7 +2,7 @@
 
 ## Rôle
 
-Recevoir directement les tests de connectivité lancés depuis le téléphone : débit descendant, débit montant, latence et jitter HTTP.
+Recevoir directement les tests de connectivité lancés depuis le téléphone : débit descendant, débit montant, latence et variation du temps de réponse HTTP.
 
 Laravel crée la session et un jeton temporaire signé. Le téléphone parle ensuite à ce serveur Go. Les résultats retournent à l'API Laravel.
 
@@ -44,10 +44,10 @@ Le secret est partagé entre `backend/.env` et `measurement/.env`. Génération 
 openssl rand -hex 32
 ```
 
-## Jitter et perte de paquets
+## Variation du temps de réponse HTTP et perte de paquets
 
-- Jitter : moyenne des écarts absolus entre RTT HTTP successifs. Ce n'est pas un jitter ICMP.
-- Perte de paquets : **non disponible**. HTTP/TCP retransmet les segments perdus. Le serveur et l'API renvoient `packet_loss_available=false` plutôt qu'une valeur inventée.
+- Variation du temps de réponse HTTP : moyenne des écarts absolus entre temps de réponse HTTP successifs. Indicateur complémentaire. Ce n'est pas un jitter réseau au sens strict.
+- Perte de paquets : **non disponible**. HTTP/TCP retransmet les segments perdus. Le serveur et l'API renvoient `packet_loss_available=false` et le libellé `non disponible`. Aucune déduction n'est faite depuis HTTP/TCP.
 
 ## Limites
 

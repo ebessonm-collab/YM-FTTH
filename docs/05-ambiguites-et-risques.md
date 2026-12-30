@@ -1,6 +1,6 @@
 # Ambiguïtés, incohérences et risques — Moov Connect AI
 
-**Phase :** 3 — Serveur de mesure et collecte  
+**Phase :** préparation Phase 4 — décisions post-Phase 3  
 **Règle appliquée :** le document 15 demande d'identifier les ambiguïtés et de proposer les corrections avant toute modification importante.
 
 Les décisions validées par Martial sont marquées **validée**. Les autres propositions restent ouvertes.
@@ -109,7 +109,7 @@ Le dossier demande une authentification sécurisée, sans politique explicite de
 
 ### R1. Mesurer depuis un téléphone
 
-Un test mobile mesure le Wi-Fi, l'équipement et le chemin jusqu'au serveur. Il ne prouve pas une coupure de fibre. La perte de paquets et le jitter sont plus délicats à mesurer de façon fiable qu'un débit HTTP.
+Un test mobile mesure le Wi-Fi, l'équipement et le chemin jusqu'au serveur. Il ne prouve pas une coupure de fibre. La perte de paquets reste non disponible avec HTTP/TCP. La variation du temps de réponse HTTP est un indicateur complémentaire, distinct d'un jitter réseau au sens strict.
 
 **Effet :** diagnostic trop affirmatif, ou indicateur instable en démo.  
 **Réduction :** catégories de résultat prudentes, niveau de confiance, serveur de mesure maîtrisé, pas de conclusion « fibre coupée ».
@@ -138,7 +138,8 @@ Laravel 13, version courante fin 2026, demande PHP 8.3 minimum et supporte PHP 8
 
 Selon Android, le SSID, le RSSI ou le type de réseau peuvent exiger une permission de localisation. Collecter le SSID augmente le risque vie privée.
 
-**Réduction :** collecter seulement ce que l'OS autorise, ne pas stocker le SSID par défaut, prévoir un diagnostic dégradé si le Wi-Fi est inaccessible.
+**Réduction :** collecter RSSI, vitesse de liaison, fréquence ou bande et état de connexion lorsque Android les fournit. Ne jamais collecter le SSID ni le BSSID. Chaque champ porte statut et provenance. Une collecte impossible n'empêche pas le diagnostic.  
+**Statut :** collecte Wi-Fi intégrée après décision de Martial post-Phase 3.
 
 ### R6. Charge du serveur de mesure
 
@@ -205,12 +206,15 @@ Validées le 30 décembre 2026 :
 11. **Technologie du serveur de mesure** : Go + Docker Compose sous WSL2 Ubuntu, port `8085`. **Validée** par Martial avant la Phase 3.
 12. **Trafic de mesure** : Flutter parle directement au serveur Go. Laravel crée la session, délivre le jeton, puis reçoit les résultats. **Validée.**
 13. **Jetons de mesure** : jetons temporaires signés HMAC-SHA256, expiration, périmètre, secret hors Git. **Appliquée en Phase 3.**
-14. **Perte de paquets HTTP/TCP** : indicateur renvoyé comme non disponible plutôt qu'inventé. **Appliquée en Phase 3.** À confirmer si un protocole UDP/ICMP doit être ajouté plus tard.
+14. **Perte de paquets HTTP/TCP** : indicateur renvoyé comme non disponible plutôt qu'inventé. **Validée par Martial après la Phase 3.** Aucune déduction depuis HTTP/TCP. Une méthode UDP ou ICMP pourra être étudiée plus tard.
+15. **Variation du temps de réponse HTTP** : indicateur complémentaire autorisé, avec dénomination explicite, limites documentées, sans le présenter comme un jitter réseau au sens strict. **Validée par Martial après la Phase 3.**
+16. **Collecte Wi-Fi** : RSSI, vitesse de liaison, bande ou fréquence, état de connexion, facultatifs, avec provenance. Pas de SSID ni de BSSID. **Validée par Martial après la Phase 3.**
+17. **Adresses de développement** : émulateur `10.0.2.2`, téléphone = IP locale du PC. HTTPS prévu pour la production. **Validée par Martial après la Phase 3.**
 
-Encore ouvertes, à trancher avant la Phase 4 ou plus tard :
+Encore ouvertes, à trancher avant le code du moteur Phase 4 ou plus tard :
 
-15. **Hébergement de démonstration** : peut attendre, mais le serveur de mesure devra être joignable hors du PC le jour de la soutenance.
-16. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
-17. **Durées de conservation** des sessions, journaux et futures pièces jointes.
-18. **Collecte Wi-Fi** (RSSI, bande) : non faite en Phase 3, permissions Android à confirmer avant le diagnostic.
-19. **Protocole de perte de paquets** : rester sur « non disponible », ou ajouter plus tard une mesure UDP distincte.
+18. **Hébergement de démonstration** : peut attendre, mais le serveur de mesure devra être joignable hors du PC le jour de la soutenance, en HTTPS.
+19. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
+20. **Durées de conservation** des sessions, journaux et futures pièces jointes.
+21. **Protocole de perte de paquets** : rester sur « non disponible » jusqu'à une méthode UDP ou ICMP fiable.
+22. **Conception du moteur de diagnostic** : voir [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md). Martial a validé la conception générale, les quatre familles, les états serveur, les seuils Wi-Fi, la comparaison des débits et le contrat JSON. Décision explicite : un RSSI correct n'ajoute aucun bonus à `degradation_probable_connexion`, car un bon signal Wi-Fi écarte la piste Wi-Fi sans prouver un problème sur le chemin Internet. S4 et S12 restent à `0.35`. `M_wifi_absent` est retiré, car R4 n'émet pas cette hypothèse si le Wi-Fi est inconnu. Les frontières `0.34` / `0.35` / `0.36` sont des scénarios de conception, à implémenter en tests unitaires avec le moteur.

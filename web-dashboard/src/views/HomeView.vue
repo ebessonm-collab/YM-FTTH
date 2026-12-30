@@ -46,7 +46,7 @@ onMounted(() => {
 
     <header class="header">
       <div>
-        <p class="eyebrow">Phase 2 — Authentification</p>
+        <p class="eyebrow">Préparation Phase 4 — indicateurs honnêtes</p>
         <h1>Dashboard opérateur</h1>
       </div>
       <button type="button" class="secondary" @click="signOut">Déconnexion</button>
@@ -58,6 +58,13 @@ onMounted(() => {
       <p>Rôles : {{ user.roles.join(', ') }}</p>
       <p v-if="user.is_simulated">Compte de démonstration simulé, distinct d’un compte réel.</p>
       <p>Mode d’authentification : cookie de session Sanctum, sans stockage local du jeton.</p>
+    </section>
+
+    <section class="card">
+      <h2>Indicateurs de mesure</h2>
+      <p>Perte de paquets : non disponible. Elle n’est jamais déduite des échanges HTTP/TCP.</p>
+      <p>Variation du temps de réponse HTTP : indicateur complémentaire. Ce n’est pas un jitter réseau au sens strict.</p>
+      <p>SSID et BSSID : non collectés.</p>
     </section>
 
     <section class="card" aria-live="polite">

@@ -1,6 +1,6 @@
 # Architecture cible — Moov Connect AI
 
-**Phase :** 3 — Serveur de mesure et collecte  
+**Phase :** préparation Phase 4 — collecte Wi-Fi et indicateurs honnêtes  
 **Statut :** architecture cible, serveur de mesure Go séparé, authentification Flutter par jeton et dashboard par cookies Sanctum  
 **Référence :** [dossier de lancement](00-dossier-de-lancement.md), documents 3, 4, 8, 9 et 11
 
@@ -92,7 +92,7 @@ sequenceDiagram
   A->>L: POST /api/v1/tests
   L->>D: Créer test_sessions
   L-->>A: Session, serveur, jeton de mesure à durée limitée
-  A->>M: Tests de débit, RTT, jitter, perte
+  A->>M: Tests de débit, temps de réponse HTTP, variation HTTP
   M-->>A: Mesures brutes du serveur
   A->>L: POST /api/v1/tests/{id}/results
   L->>D: Enregistrer network_measurements et wifi_measurements

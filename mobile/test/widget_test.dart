@@ -5,8 +5,12 @@ import 'package:http/testing.dart';
 import 'package:moov_connect_ai/auth_api.dart';
 import 'package:moov_connect_ai/health_api.dart';
 import 'package:moov_connect_ai/main.dart';
+
+import 'dart:convert';
+
 import 'package:moov_connect_ai/measurement_api.dart';
 import 'package:moov_connect_ai/token_store.dart';
+import 'package:moov_connect_ai/wifi_info.dart';
 
 void main() {
   testWidgets(
@@ -151,11 +155,17 @@ void main() {
         "download_mbps": 11.2,
         "upload_mbps": 3.4,
         "rtt_ms": 12.0,
-        "jitter_ms": 1.5,
-        "jitter_available": true,
+        "http_response_time_variation_ms": 1.5,
+        "http_response_time_variation_available": true,
         "packet_loss_pct": null,
         "packet_loss_available": false,
         "packet_loss_label": "non disponible"
+      },
+      "wifi": {
+        "available": false,
+        "collection_status": "not_connected_to_wifi",
+        "ssid_collected": false,
+        "bssid_collected": false
       }
     }
   ],
@@ -176,8 +186,122 @@ void main() {
     expect(history, hasLength(1));
     expect(history.first.packetLossAvailable, isFalse);
     expect(history.first.packetLossLabel, 'non disponible');
+    expect(history.first.httpResponseTimeVariationMs, 1.5);
     expect(history.first.isSimulated, isFalse);
+    expect(history.first.wifiCollectionStatus, 'not_connected_to_wifi');
   });
+
+  test('la collecte Wi-Fi n’inclut jamais le SSID ni le BSSID', () {
+    final snapshot = WifiSnapshot.fromMap({
+      'available': true,
+      'collection_status': 'collected',
+      'connection_state': 'connected',
+      'connection_state_status': 'available',
+      'connection_state_source': 'android_connectivity_manager',
+      'rssi_dbm': -55,
+      'rssi_status': 'available',
+      'rssi_source': 'android_wifi_manager',
+      'link_speed_mbps': 200,
+      'link_speed_status': 'available',
+      'link_speed_source': 'android_wifi_manager',
+      'frequency_mhz': 5180,
+      'frequency_status': 'available',
+      'frequency_source': 'android_wifi_manager',
+      'band_ghz': 5.0,
+      'band_status': 'available',
+      'band_source': 'android_wifi_manager',
+      'ssid': 'ne-doit-pas-sortir',
+      'bssid': '00:11:22:33:44:55',
+    });
+    final json = snapshot.toJson();
+    expect(json.containsKey('ssid'), isFalse);
+    expect(json.containsKey('bssid'), isFalse);
+    expect(json['ssid_collected'], isFalse);
+    expect(json['bssid_collected'], isFalse);
+    expect(json['rssi_dbm'], -55);
+  });
+
+  test(
+    'un échec de collecte Wi-Fi n’empêche pas d’enregistrer la mesure',
+    () async {
+      final store = MemoryTokenStore();
+      await store.write('test-token');
+      Map<String, dynamic>? posted;
+      final client = MockClient((request) async {
+        if (request.method == 'POST' && request.url.path.endsWith('/tests')) {
+          return http.Response(
+            '''
+{"data":{"id":"3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210","measurement_token":"mct1.payload.sig","server":{"id":"b2e0c1a4-1111-4222-8333-444455556666","base_url":"http://10.0.2.2:8085"}},"meta":{"request_id":"x","demo_mode":true}}
+''',
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/config')) {
+          return http.Response(
+            '{"ping_samples_recommended":2,"download_max_bytes":16,"upload_max_bytes":16}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.contains('/ping')) {
+          return http.Response(
+            '{"seq":"1"}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.contains('/download')) {
+          return http.Response('abcdefghijklmnop', 200);
+        }
+        if (request.url.path.endsWith('/upload')) {
+          return http.Response(
+            '{"bytes_received":16}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.method == 'POST' && request.url.path.contains('/results')) {
+          posted = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            '''
+{"data":{"id":"3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210","status":"completed","created_at":"2026-12-30T15:00:00Z","is_simulated":false,"server":{"name":"Serveur","base_url":"http://10.0.2.2:8085"},"measurement":{"download_mbps":1.2,"upload_mbps":1.1,"rtt_ms":10,"http_response_time_variation_ms":1.0,"http_response_time_variation_available":true,"packet_loss_available":false,"packet_loss_label":"non disponible"},"wifi":{"available":false,"collection_status":"error","ssid_collected":false}},"meta":{"request_id":"x","demo_mode":true}}
+''',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{"error":{"message":"inattendu"}}', 500);
+      });
+
+      final api = MeasurementApi(
+        client: client,
+        apiBaseUrl: 'http://10.0.2.2:8000/api/v1',
+        measurementBaseUrl: 'http://10.0.2.2:8085',
+        tokenStore: store,
+        wifiCollector: _FailingWifiCollector(),
+      );
+      final result = await api.runRealTest();
+      expect(result.packetLossAvailable, isFalse);
+      expect(posted, isNotNull);
+      expect(posted!['wifi']['ssid_collected'], isFalse);
+      expect((posted!['wifi'] as Map).containsKey('ssid'), isFalse);
+      expect(posted!['network']['packet_loss_available'], isFalse);
+      expect(posted!['network']['packet_loss_pct'], isNull);
+      expect(posted!['network'].containsKey('jitter_ms'), isFalse);
+      expect(
+        posted!['network']['http_response_time_variation_available'],
+        isTrue,
+      );
+    },
+  );
+}
+
+class _FailingWifiCollector implements WifiCollector {
+  @override
+  Future<WifiSnapshot> collect() async {
+    throw Exception('wifi indisponible');
+  }
 }
 
 const _loginJson = '''
