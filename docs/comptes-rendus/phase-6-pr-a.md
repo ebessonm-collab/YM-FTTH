@@ -11,6 +11,7 @@ Préparer les structures techniques de la corrélation collective, sans moteur, 
 - Colonnes d'épisode sur `alerts`, table `alert_observations`.
 - Index temporels et index unique partiel des épisodes actifs.
 - Permissions : analyste en lecture seule ; support et superviseur peuvent qualifier.
+- `CorrelationSettingsSeeder` : insertion uniquement si la clé est absente. Une valeur personnalisée n'est jamais écrasée.
 
 ## 3. Fichiers concernés
 
@@ -33,7 +34,7 @@ Fondations de corrélation, permissions, isolation de zone, non-régression Phas
 
 ## 6. Résultats
 
-- `php artisan test` : 125 tests, 670 assertions, tous verts.
+- `php artisan test` : 127 tests, 677 assertions, tous verts.
 - `go test ./...` : vert.
 - `flutter analyze` : aucun problème.
 - `flutter test` : 7 tests verts.

@@ -11,7 +11,7 @@ class CorrelationSettingsSeeder extends Seeder
     public function run(): void
     {
         foreach (CorrelationSettings::defaults() as $key => $value) {
-            CorrelationSetting::query()->updateOrCreate(
+            CorrelationSetting::query()->firstOrCreate(
                 ['key' => $key],
                 ['value' => $value],
             );

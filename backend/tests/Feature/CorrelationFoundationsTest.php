@@ -14,6 +14,7 @@ use App\Modules\Correlation\CorrelationSettings;
 use App\Modules\Correlation\CorrelationSettingsValidator;
 use App\Support\PermissionCatalog;
 use Database\Seeders\CorrelationSettingsSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +135,35 @@ class CorrelationFoundationsTest extends TestCase
         $this->assertFalse($invalid['ok']);
         $this->assertArrayHasKey('min_abnormal_ratio', $invalid['errors']);
         $this->assertArrayHasKey('evaluation_interval_minutes', $invalid['errors']);
+    }
+
+    public function test_correlation_seeder_does_not_overwrite_custom_values_and_recreates_missing_keys(): void
+    {
+        $this->seed(CorrelationSettingsSeeder::class);
+        CorrelationSetting::query()->whereKey('min_distinct_subscribers')->update(['value' => '12']);
+
+        $this->seed(CorrelationSettingsSeeder::class);
+        $this->assertSame('12', CorrelationSetting::query()->find('min_distinct_subscribers')?->value);
+
+        CorrelationSetting::query()->whereKey('observation_window_minutes')->delete();
+        $this->seed(CorrelationSettingsSeeder::class);
+
+        $this->assertSame('12', CorrelationSetting::query()->find('min_distinct_subscribers')?->value);
+        $this->assertSame('15', CorrelationSetting::query()->find('observation_window_minutes')?->value);
+        $this->assertSame('0.40', CorrelationSetting::query()->find('min_abnormal_ratio')?->value);
+    }
+
+    public function test_database_seeder_preserves_custom_correlation_settings(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        CorrelationSetting::query()->whereKey('min_distinct_subscribers')->update(['value' => '12']);
+        CorrelationSetting::query()->whereKey('evaluation_interval_minutes')->delete();
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame('12', CorrelationSetting::query()->find('min_distinct_subscribers')?->value);
+        $this->assertSame('5', CorrelationSetting::query()->find('evaluation_interval_minutes')?->value);
+        $this->assertSame('15', CorrelationSetting::query()->find('observation_window_minutes')?->value);
     }
 
     public function test_alert_permissions_match_validated_roles(): void

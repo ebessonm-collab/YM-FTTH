@@ -41,6 +41,8 @@ Valeurs initiales expérimentales, configurables et versionnées :
 
 Ces valeurs ne sont pas des seuils officiels de Moov Africa.
 
+Le seeder crée une clé seulement si elle n'existe pas. Une exécution ultérieure de `DatabaseSeeder` ne remplace jamais une valeur déjà personnalisée. Une clé absente est recréée avec sa valeur par défaut.
+
 ## Épisodes
 
 Une alerte représente un épisode. Plusieurs épisodes successifs restent possibles pour la même zone et la même règle.
