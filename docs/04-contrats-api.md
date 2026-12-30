@@ -257,17 +257,19 @@ Les valeurs ci-dessus sont un exemple de contrat. Ce ne sont pas des mesures Moo
 
 ## 5. Diagnostic
 
-`GET /tests/{id}/diagnosis` renvoie au minimum :
+`GET /tests/{id}/diagnosis` renvoie au minimum, selon [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md) :
 
-- `conclusion_code` parmi : `connexion_satisfaisante`, `degradation_probable_wifi`, `degradation_probable_connexion`, `latence_anormale`, `perte_de_paquets`, `resultat_insuffisant`, `test_invalide_ou_serveur_indisponible` ;
-- `hypotheses[]` avec `code`, `label`, `confidence`, `evidence[]` ;
+- `diagnostic_status` : `conclusive` ou `inconclusive` ;
+- `conclusion_code` parmi : `connexion_satisfaisante`, `degradation_probable_wifi`, `degradation_probable_connexion`, `latence_anormale`, `resultat_insuffisant`, `test_invalide_ou_serveur_indisponible`, `anomalie_probable_serveur_mesure` ;
+- `hypotheses[]` : uniquement des causes possibles, avec `code`, `label`, `confidence`, `evidence[]` ;
+- `limitations[]` : éléments qui empêchent de conclure ou réduisent la portée ;
 - `observed_values` ;
 - `recommendations[]` ;
 - `engine_version` ;
 - `confidence` ;
 - `disclaimer` rappelant qu'il s'agit d'une mesure de bout en bout depuis le téléphone.
 
-Plusieurs hypothèses peuvent coexister.
+`resultat_insuffisant` n'est pas une hypothèse. `perte_de_paquets` n'est pas produite tant que l'indicateur reste non disponible. Plusieurs causes possibles peuvent coexister.
 
 ## 6. Signalements
 

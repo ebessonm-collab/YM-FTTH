@@ -81,7 +81,7 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 
 | Élément | État | Preuve |
 | --- | --- | --- |
-| Conception du moteur | en cours | [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md), en attente de validation Martial |
+| Conception du moteur | en cours | [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md), corrections de relecture intégrées, validation finale attendue |
 | Règles explicables | non commencée | code du moteur volontairement non commencé |
 | Hypothèses et confiance | non commencée | |
 | Recommandations | non commencée | |

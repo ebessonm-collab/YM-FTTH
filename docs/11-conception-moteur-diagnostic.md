@@ -1,10 +1,10 @@
 # Conception du moteur de diagnostic intelligent — Phase 4
 
-**Statut :** conception à valider par Martial. Aucun code du moteur n'est écrit dans cette étape.  
+**Statut :** conception corrigée après relecture de Martial. En attente de validation finale. Aucun code du moteur n'est écrit.  
 **Décision d'emplacement :** règles dans Laravel d'abord, conformément à la décision Phase 1.  
 **Références :** [dossier de lancement](00-dossier-de-lancement.md) document 5, [décisions post-Phase 3](05-ambiguites-et-risques.md), [contrats API](04-contrats-api.md).
 
-Ce document propose les règles, indicateurs, seuils, scénarios et format de résultat. Les seuils sont des valeurs initiales de prototype, paramétrables. Ils ne sont pas des valeurs officielles de Moov Africa. Aucune offre réelle d'abonné n'est inventée.
+Ce document fixe les règles, indicateurs, seuils, la formule de confiance, les scénarios et le format de résultat. Les seuils sont des valeurs initiales de prototype, paramétrables. Ils ne sont pas des valeurs officielles de Moov Africa. Aucune offre réelle d'abonné n'est inventée.
 
 ## 1. Indicateurs utilisés
 
@@ -13,173 +13,279 @@ Un test mobile mesure le chemin de bout en bout : Wi-Fi ou autre accès local, �
 | Indicateur | Source | Fiabilité pour le diagnostic | Limites |
 | --- | --- | --- | --- |
 | Débit descendant | Transfert HTTP réel vers le serveur Go | Bonne pour le débit observé pendant le test | Dépend du Wi-Fi, de la charge locale, de la durée courte du test et du serveur |
-| Débit montant | Envoi HTTP réel vers le serveur Go | Bonne pour le débit observé pendant le test | Mêmes limites ; souvent plus sensible à la charge locale |
-| Latence | Médiane des temps de réponse HTTP `/ping` | Utile comme ordre de grandeur | Inclut le temps applicatif HTTP, pas seulement le RTT ICMP |
-| Variation du temps de réponse HTTP | Moyenne des écarts absolus entre temps de réponse HTTP successifs | Indicateur complémentaire seulement | Ce n'est pas un jitter réseau au sens strict. Une valeur élevée n'autorise pas, seule, une conclusion |
+| Débit montant | Envoi HTTP réel vers le serveur Go | Bonne pour le débit observé pendant le test | Comparé séparément au débit montant déclaré, s'il est renseigné |
+| Latence | Médiane des temps de réponse HTTP `/ping` | Utile comme ordre de grandeur | Inclut le temps applicatif HTTP |
+| Variation du temps de réponse HTTP | Moyenne des écarts absolus entre temps de réponse HTTP successifs | Appoint seulement | Ce n'est pas un jitter réseau au sens strict. Elle ne crée jamais une conclusion seule |
 | Perte de paquets | Aucune mesure fiable avec HTTP/TCP | Non utilisée | Reste **non disponible**. Jamais déduite des échanges HTTP/TCP |
-| RSSI Wi-Fi | Android `WifiManager`, si disponible | Utile pour une hypothèse Wi-Fi | Absent hors Wi-Fi, permission refusée, ou valeur Android invalide |
-| Vitesse de liaison Wi-Fi | Android, si disponible | Complément du RSSI | Débit radio négocié, pas le débit Internet |
-| Bande ou fréquence | Android, si disponible | Contexte Wi-Fi | 2,4 GHz souvent plus encombré ; ce n'est pas une preuve de panne |
-| État de connexion | `ConnectivityManager` | Distingue Wi-Fi, hors Wi-Fi, inconnu | Un test hors Wi-Fi reste diagnostiquable, avec d'autres règles |
-| Historique de l'abonné | Sessions précédentes du même compte | Renforce ou affaiblit une hypothèse | Un seul test isolé reste peu conclusif |
-| État du serveur de mesure | `GET /health`, qualité de réponse, session | Détecte un test invalide ou un serveur dégradé | Un serveur local de prototype n'est pas un serveur Moov |
-| Débit souscrit déclaré | Profil abonné, champ déclaratif | Utile seulement s'il est renseigné | Non vérifié auprès de Moov Africa. S'il manque, le moteur ne compare pas à une offre |
+| RSSI Wi-Fi | Android `WifiManager`, si disponible | Utile pour classer le signal | Absent hors Wi-Fi, permission refusée, ou valeur invalide |
+| Vitesse de liaison Wi-Fi | Android, si disponible | Corroboration du RSSI, même groupe radio | Débit radio négocié, pas le débit Internet |
+| Bande ou fréquence | Android, si disponible | Contexte seulement | Ne constitue pas une preuve de panne et n'ajoute aucun bonus de confiance |
+| État de connexion | `ConnectivityManager` | Distingue Wi-Fi, hors Wi-Fi, inconnu | Hors Wi-Fi, le Wi-Fi n'est pas une donnée manquante : il est non applicable |
+| Historique de l'abonné | Sessions précédentes du même compte | Renforce une hypothèse déjà émise | Un test isolé n'est pas une preuve négative |
+| État du serveur de mesure | `GET /health`, joignabilité, `server_response_quality` | Distingue `ok`, `degraded`, `unavailable` | Un serveur de prototype n'est pas un serveur Moov |
+| Débits déclarés | `declared_download_mbps`, `declared_upload_mbps` | Utiles seulement s'ils sont renseignés | Non vérifiés auprès de Moov Africa. Chaque sens est comparé séparément |
 
-Provenance obligatoire : chaque valeur Wi-Fi conserve `status` et `source`. Un champ `available=false` n'est jamais remplacé par une estimation.
+Provenance obligatoire : chaque valeur Wi-Fi conserve `status` et `source`. Une donnée absente n'est jamais remplacée par une estimation, ni traitée comme une preuve contraire.
 
 ## 2. Règles de diagnostic
 
-Le moteur produit une conclusion principale et, si besoin, plusieurs hypothèses. Il distingue impérativement :
+Le moteur produit :
+
+- un `diagnostic_status` : `conclusive` ou `inconclusive` ;
+- un `conclusion_code` ;
+- un tableau `hypotheses` contenant uniquement des causes possibles ;
+- un tableau `limitations` pour ce qui empêche de conclure ou réduit la portée.
+
+Les quatre familles restent :
 
 1. **Problème Wi-Fi** (`degradation_probable_wifi`)
 2. **Problème possible sur le chemin Internet** (`degradation_probable_connexion` ou `latence_anormale`)
-3. **Anomalie du serveur de mesure** (`test_invalide_ou_serveur_indisponible`)
+3. **Anomalie du serveur de mesure** (`test_invalide_ou_serveur_indisponible` ou `anomalie_probable_serveur_mesure`)
 4. **Résultat non concluant** (`resultat_insuffisant`)
 
-Catégories complémentaires du dossier, utilisées seulement si les preuves existent :
+`resultat_insuffisant` est une conclusion et un statut, jamais une hypothèse.  
+`connexion_satisfaisante` est une conclusion, pas une cause.  
+`perte_de_paquets` n'est pas produite tant que l'indicateur reste non disponible.
 
-- `connexion_satisfaisante`
-- `perte_de_paquets` : **non produite** tant que la perte de paquets reste non disponible
+Interdit : affirmer une coupure physique de fibre, une panne ONT, ou une défaillance interne Moov Africa.
 
-Interdit : affirmer une coupure physique de fibre, une panne ONT, ou une défaillance interne Moov Africa. Sans donnée opérateur, le moteur s'arrête à « chemin Internet possible » ou « non concluant ».
+### 2.1. État du serveur de mesure
 
-### 2.1. Ordre d'évaluation
+| État | Condition | Effet |
+| --- | --- | --- |
+| `unavailable` | serveur injoignable, `GET /health` en échec, jeton invalide, session expirée, ou transfert descendant/montant nul | test invalide ; aucune conclusion sur la connexion |
+| `degraded` | serveur joignable, mais `server_response_quality=degraded` ou réponses suspectes | hypothèse serveur prioritaire ; diagnostic réseau limité ; confiance réseau réduite |
+| `ok` | serveur joignable et qualité `ok` | diagnostic normal |
 
-1. Session incomplète, serveur injoignable, jeton invalide, transfert nul : `test_invalide_ou_serveur_indisponible`.
-2. Mesures réseau minimales absentes (débits ou latence) : `resultat_insuffisant`.
-3. Serveur de mesure dégradé ou réponses incohérentes : hypothèse serveur, confiance plafonnée.
-4. Wi-Fi connecté et signal faible, avec débit observé faible : hypothèse Wi-Fi.
-5. Wi-Fi correct ou indisponible, débit faible ou latence élevée : hypothèse chemin Internet possible, jamais fibre coupée.
-6. Latence élevée avec débit encore correct : `latence_anormale`, à investiguer.
-7. Indicateurs dans les plages initiales, serveur sain : `connexion_satisfaisante`, avec disclaimer.
-8. Signaux contradictoires, Wi-Fi manquant et débit seulement un peu bas, historique insuffisant : `resultat_insuffisant` ou plusieurs hypothèses de faible confiance.
+### 2.2. Classification Wi-Fi
 
-### 2.2. Règles détaillées
+Si le RSSI est disponible :
 
-**R1 — Test invalide ou serveur indisponible**  
-Si `GET /health` du serveur échoue, si le téléchargement ou l'envoi n'a transféré aucune donnée, ou si `server_response_quality` n'est pas `ok`, conclure `test_invalide_ou_serveur_indisponible`. Ne pas attribuer la cause au Wi-Fi ni à la fibre.
+| Classe | Condition | Usage |
+| --- | --- | --- |
+| `faible` | `rssi_dbm <= -75` | peut déclencher R2 |
+| `intermediaire` | `-75 < rssi_dbm < -67` | ni faible, ni correct ; aucune classification automatique |
+| `correct` | `rssi_dbm >= -67` | peut départager R4 |
+
+Si le RSSI est absent : classe `inconnu`. Ce n'est pas une preuve que le Wi-Fi est bon, ni qu'il est mauvais.
+
+Hors Wi-Fi (`not_connected_to_wifi`) : le Wi-Fi est non applicable. Ce n'est pas une donnée manquante.
+
+### 2.3. Débits faibles
+
+Pour le descendant :
+
+- si `declared_download_mbps` est renseigné : faible si `download_mbps < declared_download_mbps * ratio_debit_faible` ;
+- sinon : faible si `download_mbps < debit_descendant_faible_mbps`.
+
+Pour le montant, indépendamment :
+
+- si `declared_upload_mbps` est renseigné : faible si `upload_mbps < declared_upload_mbps * ratio_debit_faible` ;
+- sinon : faible si `upload_mbps < debit_montant_faible_mbps`.
+
+Un débit descendant déclaré n'est jamais comparé au débit montant mesuré, et inversement. Un champ déclaré vide n'est pas une preuve que l'offre est respectée.
+
+### 2.4. Ordre d'évaluation
+
+1. Serveur `unavailable` ou test sans transfert : R1, chemin invalide.
+2. Mesures réseau minimales absentes alors que le serveur n'est pas `unavailable` : R9, `resultat_insuffisant`.
+3. Serveur `degraded` : R10, hypothèse serveur prioritaire.
+4. Serveur `ok` : R2 à R8, puis R9 si les causes ne peuvent pas être départagées.
+5. Si aucune cause n'est retenue et que les indicateurs sont dans les plages : `connexion_satisfaisante`.
+
+### 2.5. Règles détaillées
+
+**R1 — Serveur `unavailable` ou test invalide**  
+Si l'état du serveur est `unavailable`, conclure `test_invalide_ou_serveur_indisponible`, `diagnostic_status=inconclusive`, `hypotheses=[]`. Aucune conclusion n'est tirée sur le Wi-Fi ni sur le chemin Internet.  
+Un serveur `degraded` n'entre pas dans R1.
 
 **R2 — Wi-Fi probable**  
-Si l'état de connexion est `connected` **et** le RSSI est disponible **et** `rssi_dbm <= seuil_rssi_faible` **et** le débit descendant est sous le seuil applicable, alors hypothèse `degradation_probable_wifi`.  
-Si la vitesse de liaison est aussi très basse, la confiance augmente.  
-Si le RSSI est bon et le débit faible, le Wi-Fi n'est pas l'hypothèse principale.
+Si le serveur est `ok`, l'état de connexion est `connected`, le RSSI est `faible`, et au moins un débit est faible, alors hypothèse `degradation_probable_wifi`.  
+Un RSSI `intermediaire` ne déclenche pas R2.  
+Un RSSI `correct` n'en fait pas l'hypothèse principale.
 
-**R3 — Wi-Fi indisponible**  
-Si le RSSI ou l'état Wi-Fi manque, le moteur continue avec les mesures réseau. Il n'invente pas un signal. La confiance des hypothèses Wi-Fi est nulle. Une dégradation peut rester `resultat_insuffisant` si le Wi-Fi était nécessaire pour départager.
+**R3 — Wi-Fi indisponible ou intermédiaire**  
+Si le RSSI ou l'état Wi-Fi manque, le moteur continue avec les mesures réseau. Il n'invente pas un signal. L'absence de Wi-Fi n'est pas une preuve que le Wi-Fi est correct.  
+Si le débit est faible et que le Wi-Fi est `inconnu` ou `intermediaire`, R4 ne s'applique pas. Le résultat reste `resultat_insuffisant`, sauf si une autre règle indépendante suffit, ce qui n'est pas le cas pour départager Wi-Fi et chemin Internet.  
+Hors Wi-Fi, R3 ne s'applique pas : R4 peut s'appliquer.
 
 **R4 — Chemin Internet possible**  
-Si le Wi-Fi est correct (RSSI disponible et au-dessus du seuil de confort) **ou** si le terminal n'est pas en Wi-Fi, **et** si le débit est faible sur ce serveur, alors hypothèse `degradation_probable_connexion`.  
-Le libellé reste « possible ». Un seul serveur ne permet pas le cas B du dossier (« plusieurs serveurs »).
+Si le serveur est `ok`, si le Wi-Fi est `correct` **ou** si le terminal n'est pas en Wi-Fi, et si au moins un débit est faible, alors hypothèse `degradation_probable_connexion`.  
+Le libellé reste « possible ». Un seul serveur ne permet pas le cas B du dossier.
 
 **R5 — Latence**  
-Si la latence médiane dépasse `seuil_latence_elevee_ms` alors que le débit n'est pas effondré, conclusion ou hypothèse `latence_anormale`. La variation HTTP peut renforcer légèrement cette hypothèse, sans la créer seule.
+Si le serveur est `ok` et si la latence médiane dépasse `seuil_latence_elevee_ms`, alors hypothèse `latence_anormale`.  
+La variation HTTP peut ajouter un appoint de `+0.04` à cette hypothèse seulement. Elle ne crée pas R5.
 
 **R6 — Variation HTTP**  
-Utilisée uniquement comme appoint. Une variation élevée sans autre anomalie donne au plus une hypothèse faible `stabilite_a_surveiller`, jamais un diagnostic principal.
+Appoint seulement. Une variation élevée sans autre anomalie n'émet aucune hypothèse de cause. Elle peut apparaître dans `limitations` (`variation_http_elevee_appoint`).
 
 **R7 — Historique**  
-Si au moins `historique_min_tests` tests récents du même abonné montrent la même famille d'anomalie, la confiance augmente d'un palier, sans dépasser le plafond. Un historique contradictoire baisse la confiance.
+Si au moins `historique_min_tests` tests récents du même abonné montrent la même famille qu'une hypothèse déjà émise, cette hypothèse reçoit `+0.08`. Un historique absent n'est pas une contradiction. Un historique contradictoire retire `0.08`.
 
-**R8 — Offre déclarée**  
-Si `declared_download_mbps` est renseigné, le débit faible se juge d'abord par rapport à ce débit déclaré, avec le ratio `ratio_debit_faible`. Sinon, le moteur utilise les seuils absolus de prototype **et** indique que l'offre n'est pas connue. Il n'invente pas un débit souscrit.
+**R8 — Débits déclarés**  
+Appliquer 2.3 séparément au descendant et au montant. Si un sens n'a pas de valeur déclarée, utiliser le seuil absolu de prototype pour ce sens et ajouter la limitation `offre_declaree_incomplete` ou `offre_non_renseignee`. Ne jamais écrire « inférieur à votre offre Moov ».
 
 **R9 — Non concluant**  
-Si les preuves se contredisent, si un indicateur clé manque, ou si le serveur n'est que partiellement observé, conclure `resultat_insuffisant` plutôt qu'une cause unique.
+`diagnostic_status=inconclusive` et `conclusion_code=resultat_insuffisant` si :
+
+- les mesures minimales manquent ;
+- le Wi-Fi est `inconnu` ou `intermediaire` alors qu'un débit est faible ;
+- deux hypothèses de cause ont des confiances dont l'écart est `< 0.08` ;
+- la meilleure confiance de cause est `< 0.35`.
+
+Les causes encore étayées restent dans `hypotheses`. `resultat_insuffisant` n'y figure pas.
+
+**R10 — Serveur `degraded`**  
+Si l'état du serveur est `degraded`, l'hypothèse prioritaire est `anomalie_probable_serveur_mesure`.  
+`diagnostic_status=inconclusive` pour la connexion de l'abonné.  
+Les hypothèses réseau, si elles sont encore calculées, reçoivent le malus serveur dégradé et ne deviennent pas la conclusion.  
+R10 ne s'applique pas si le serveur est `unavailable` : ce cas relève de R1.
 
 ## 3. Seuils initiaux proposés
 
-Ces valeurs servent au prototype. Elles sont configurables (`diagnosis_settings` / variables d'environnement). Elles devront être révisées après des mesures réelles sur le réseau de démonstration. Elles ne sont pas des seuils contractuels Moov.
+Ces valeurs servent au prototype. Elles sont configurables. Elles ne sont pas des seuils contractuels Moov.
 
 | Paramètre | Valeur initiale | Justification |
 | --- | --- | --- |
-| `seuil_rssi_faible_dbm` | `-75` | En dessous, beaucoup de terminaux Wi-Fi deviennent instables. Règle d'ingénierie courante, pas une norme Moov |
-| `seuil_rssi_confort_dbm` | `-67` | Au-dessus, le Wi-Fi est considéré correct pour départager les hypothèses |
-| `seuil_liaison_faible_mbps` | `20` | Liaison radio très basse, complémentaire du RSSI |
-| `debit_descendant_faible_mbps` | `5` | Seuil absolu de prototype si l'offre déclarée est absente. Volontairement prudent |
-| `debit_montant_faible_mbps` | `1` | Même logique, usage montant souvent plus bas |
-| `ratio_debit_faible` | `0.5` | Si l'abonné a déclaré un débit, un résultat sous 50 % de ce débit déclaré est « faible » pour le prototype |
-| `seuil_latence_elevee_ms` | `80` | Latence HTTP de prototype jugée élevée vers le serveur de démo local ou régional. À recalibrer selon l'hébergement réel du serveur |
-| `seuil_variation_http_elevee_ms` | `25` | Appoint seulement. Une variation HTTP n'est pas un jitter réseau |
-| `historique_min_tests` | `3` | Évite de surinterpréter un test unique |
-| `plafond_confiance` | `0.82` | Un test téléphone ne justifie jamais une certitude |
-| `plancher_confiance_utile` | `0.35` | En dessous, la conclusion bascule vers `resultat_insuffisant` sauf test invalide |
+| `seuil_rssi_faible_dbm` | `-75` | `rssi <= -75` : classe faible |
+| `seuil_rssi_confort_dbm` | `-67` | `rssi >= -67` : classe correcte |
+| intervalle intermédiaire | `-75 < rssi < -67` | ni faible, ni correct |
+| `seuil_liaison_faible_mbps` | `20` | corroboration radio, même groupe que le RSSI |
+| `debit_descendant_faible_mbps` | `5` | seuil absolu si le descendant déclaré est absent |
+| `debit_montant_faible_mbps` | `1` | seuil absolu si le montant déclaré est absent |
+| `ratio_debit_faible` | `0.5` | appliqué séparément à chaque sens déclaré |
+| `seuil_latence_elevee_ms` | `80` | latence HTTP de prototype |
+| `seuil_variation_http_elevee_ms` | `25` | appoint seulement |
+| `historique_min_tests` | `3` | même famille |
+| `plafond_confiance` | `0.82` | un test téléphone n'atteint pas la certitude |
+| `plancher_confiance_utile` | `0.35` | si la meilleure cause est `< 0.35`, conclusion `resultat_insuffisant` |
+| `ecart_hypotheses_inseparables` | `0.08` | en dessous, causes non départagées |
 
-Renseignement du débit souscrit :
+Renseignement des débits souscrits, plus tard, déclaratif et non vérifié :
 
-- le profil Phase 2 a déjà `declared_offer_label`, non vérifié ;
-- pour le moteur, ajouter plus tard `declared_download_mbps` et `declared_upload_mbps`, saisis par l'abonné, `subscription_info_verified=false` ;
-- tant que ces champs sont vides, aucune phrase du type « inférieur à votre offre Moov » n'est produite.
+- `declared_download_mbps`
+- `declared_upload_mbps`
+- `subscription_info_verified=false`
 
 ## 4. Hypothèses multiples, confiance, explications, recommandations
 
 ### 4.1. Hypothèses multiples
 
-Le moteur n'est pas forcé de choisir une cause unique. Exemple : RSSI faible **et** latence élevée → deux hypothèses, Wi-Fi et latence, avec confiances distinctes. La conclusion principale est celle de plus forte confiance, sauf si l'écart est faible : dans ce cas `resultat_insuffisant` avec les deux hypothèses listées.
+`hypotheses` ne contient que des causes possibles : Wi-Fi, chemin Internet, latence, serveur de mesure.  
+La conclusion reprend la cause unique suffisamment étayée. Si deux causes restent trop proches, la conclusion devient `resultat_insuffisant` et les deux causes restent listées.
 
-### 4.2. Calcul de confiance
+### 4.2. Formule de confiance définitive
 
-Méthode proposée, déterministe et explicable :
+Tous les calculs utilisent deux décimales. Le résultat est borné dans `[0.10, 0.82]`.
 
-1. Partir de `0.40` si une règle principale s'applique, sinon `0.20`.
-2. `+0.12` si un second indicateur indépendant va dans le même sens (ex. RSSI faible et vitesse de liaison faible).
-3. `+0.08` si l'historique récent confirme.
-4. `+0.05` si le serveur de mesure est sain et le test complet.
-5. `-0.15` si le Wi-Fi manque alors que l'hypothèse Wi-Fi serait utile pour départager.
-6. `-0.10` si un seul serveur a été utilisé et que l'hypothèse porte sur le chemin Internet.
-7. `-0.20` si le serveur de mesure est suspect.
-8. Borner entre `0.10` et `plafond_confiance`.
-9. Si la confiance de la meilleure hypothèse est `< plancher_confiance_utile` et que le test n'est pas invalide, conclusion `resultat_insuffisant`.
+#### A. Chemin des tests invalides — séparé
 
-La confiance d'une hypothèse et la confiance globale du diagnostic sont toutes deux renvoyées. Aucune n'atteint `1.0`.
+Applicable uniquement si R1 s'applique.
+
+1. Base `0.70`.
+2. `+0.10` si au moins deux signaux d'invalidité parmi : serveur injoignable, transfert absent, session ou jeton invalide.
+3. Borner dans `[0.10, 0.82]`.
+4. Ne pas appliquer les bonus ni les malus du diagnostic de connexion.
+5. `hypotheses=[]`. La confiance porte sur le constat d'invalidité, pas sur une cause de connexion.
+
+#### B. Chemin serveur `degraded`
+
+1. Hypothèse serveur : base `0.40`. Pas de `+0.05`, car le serveur n'est pas `ok`.
+2. Les signaux serveur appartiennent à un seul groupe : ils ne s'additionnent pas entre eux.
+3. Une hypothèse réseau éventuellement calculée reçoit `-0.20`, plus les autres malus applicables, puis est bornée. Elle ne devient pas la conclusion.
+4. Confiance du diagnostic = confiance de l'hypothèse serveur.
+
+#### C. Chemin serveur `ok` — confiance d'une hypothèse de cause
+
+Une hypothèse n'est émise que si sa règle d'émission est entièrement vraie.
+
+1. Base `0.40`.
+2. Groupes comptés au plus une fois :
+   - **G_radio** `+0.12` : uniquement pour `degradation_probable_wifi`, si la vitesse de liaison est disponible et `< 20`. Le RSSI a déjà servi à émettre R2. La bande n'ajoute rien.
+   - **G_debit** : descendant et montant sont corrélés. Un second débit faible n'ajoute aucun bonus.
+   - **G_temps** `+0.04` : uniquement pour `latence_anormale`, si la variation HTTP est disponible et `> 25`. La variation ne crée pas l'hypothèse.
+   - **G_historique** `+0.08` : au moins 3 tests récents de la même famille.
+   - **G_qualite** `+0.05` : serveur `ok` et présence simultanée du descendant, du montant et de la latence.
+3. Malus :
+   - **M_wifi_absent** `-0.15` : uniquement pour `degradation_probable_connexion`, si le Wi-Fi est `inconnu` et que le terminal n'est pas hors Wi-Fi. Donnée absente, pas preuve négative. En pratique R4 n'émet déjà pas cette hypothèse dans ce cas.
+   - **M_un_serveur** `-0.10` : uniquement pour `degradation_probable_connexion`, si un seul serveur a été utilisé.
+   - **M_historique_contraire** `-0.08` : historique contradictoire.
+4. Borner dans `[0.10, 0.82]`.
+5. Si la meilleure cause a une confiance `< 0.35`, conclusion `resultat_insuffisant`. Une confiance égale à `0.35` reste utilisable.
+
+Donnée absente ≠ preuve contraire :
+
+- RSSI absent : ni R2, ni classe `correct` ;
+- RSSI intermédiaire : ni R2, ni classe `correct` ;
+- débit déclaré absent : seuil absolu pour ce sens seulement ;
+- historique absent : pas de bonus, pas de malus ;
+- hors Wi-Fi : pas de malus d'absence Wi-Fi.
+
+#### D. Confiance de `connexion_satisfaisante`
+
+Applicable seulement si serveur `ok`, débits et latence présents, aucun débit faible, latence non élevée.
+
+1. Base `0.40`.
+2. `+0.12` si le RSSI est `correct`. Hors Wi-Fi ou RSSI inconnu : pas de bonus, pas de malus.
+3. `+0.05` si le test est complet.
+4. La variation HTTP élevée n'enlève pas cette conclusion ; elle ajoute une limitation.
+5. Borner dans `[0.10, 0.82]`.
+
+#### E. Confiance du diagnostic
+
+- test invalide : confiance du chemin A ;
+- serveur `degraded` : confiance de l'hypothèse serveur ;
+- `connexion_satisfaisante` : confiance du chemin D ;
+- une seule cause conclusive : confiance de cette hypothèse ;
+- `resultat_insuffisant` avec hypothèses encore listées : confiance de la meilleure hypothèse listée ;
+- `resultat_insuffisant` sans hypothèse : `0.20`.
 
 ### 4.3. Éléments justificatifs
 
-Chaque hypothèse liste des `evidence[]` :
-
-- indicateur ;
-- valeur observée ou statut d'indisponibilité ;
-- seuil ou règle appliquée ;
-- provenance.
-
-Exemple : `rssi_dbm=-81`, seuil `-75`, source `android_wifi_manager`.
+Chaque hypothèse liste des `evidence[]` : indicateur, valeur ou statut, seuil ou règle, provenance.  
+Les `limitations[]` listent `code`, `label` et, si utile, l'indicateur manquant.
 
 ### 4.4. Recommandations contextualisées
 
 | Contexte | Recommandation type |
 | --- | --- |
-| Wi-Fi probable | Se rapprocher du routeur, tester en 5 GHz si disponible, limiter les obstacles, relancer un test |
-| Chemin Internet possible | Relancer le test plus tard, vérifier si d'autres appareils sont lents, proposer un signalement si cela persiste |
-| Latence | Éviter les usages temps réel pendant le test, relancer, signaler si la latence reste élevée |
-| Serveur de mesure | Réessayer ; ne pas conclure à une panne de la connexion de l'abonné |
-| Non concluant | Relancer dans d'autres conditions, activer la collecte Wi-Fi si elle était refusée, ne pas tirer de conclusion |
-| Satisfaisant | Aucune action urgente ; le résultat n'est pas une mesure officielle Moov |
-
-Les recommandations restent des conseils. Elles ne déclenchent pas un incident.
+| Wi-Fi probable | Se rapprocher du routeur, puis relancer un test |
+| Chemin Internet possible | Relancer plus tard, signaler si cela persiste |
+| Latence | Relancer, signaler si la latence reste élevée |
+| Serveur `unavailable` | Réessayer ; ne pas conclure sur la connexion |
+| Serveur `degraded` | Réessayer ; le diagnostic réseau reste limité |
+| Non concluant | Relancer, autoriser la collecte Wi-Fi si elle était refusée |
+| Satisfaisant | Aucune action urgente ; ce n'est pas une mesure officielle Moov |
 
 ## 5. Format JSON des résultats attendus
 
 `GET /api/v1/tests/{id}/diagnosis` — contrat Phase 4, non implémenté à ce stade.
 
+Exemple aligné sur S3, valeurs fictives :
+
 ```json
 {
   "data": {
     "test_session_id": "3c1a0d8e-2b44-4f0a-9d21-7a6e5c4b3210",
+    "diagnostic_status": "conclusive",
     "conclusion_code": "degradation_probable_wifi",
     "conclusion_label": "Dégradation probable du Wi-Fi local",
-    "confidence": 0.67,
+    "confidence": 0.57,
     "engine_version": "4.0.0-proposed",
-    "ruleset_version": "proposed-2026-12-30",
+    "ruleset_version": "proposed-2026-12-30-r2",
     "packet_loss_available": false,
     "packet_loss_label": "non disponible",
+    "measurement_server_status": "ok",
     "hypotheses": [
       {
         "code": "degradation_probable_wifi",
-        "label": "Le signal Wi-Fi observé est faible pendant un débit descendant bas.",
-        "confidence": 0.67,
+        "label": "Le signal Wi-Fi observé est faible pendant un débit bas.",
+        "confidence": 0.57,
         "evidence": [
           {
             "indicator": "rssi_dbm",
-            "value": -81,
+            "value": -82,
             "status": "available",
             "source": "android_wifi_manager",
             "rule": "R2",
@@ -187,36 +293,45 @@ Les recommandations restent des conseils. Elles ne déclenchent pas un incident.
           },
           {
             "indicator": "download_mbps",
-            "value": 3.2,
+            "value": 2.8,
             "rule": "R2",
             "threshold": 5,
-            "note": "Seuil absolu de prototype, offre souscrite non renseignée."
-          }
-        ]
-      },
-      {
-        "code": "resultat_insuffisant",
-        "label": "Un seul serveur a été utilisé ; le chemin Internet n'est pas départagé.",
-        "confidence": 0.34,
-        "evidence": [
+            "note": "Seuil absolu de prototype, descendant déclaré non renseigné."
+          },
           {
-            "indicator": "servers_used",
-            "value": 1,
-            "rule": "R4"
+            "indicator": "link_speed_mbps",
+            "value": 12,
+            "rule": "G_radio",
+            "threshold": 20
           }
         ]
       }
     ],
+    "limitations": [
+      {
+        "code": "offre_non_renseignee",
+        "label": "Aucun débit déclaré n'est renseigné. La comparaison à une offre n'est pas faite."
+      },
+      {
+        "code": "un_seul_serveur",
+        "label": "Un seul serveur de mesure a été utilisé."
+      },
+      {
+        "code": "perte_de_paquets_non_disponible",
+        "label": "La perte de paquets reste non disponible."
+      }
+    ],
     "observed_values": {
-      "download_mbps": 3.2,
-      "upload_mbps": 1.1,
-      "rtt_ms": 42.0,
+      "download_mbps": 2.8,
+      "upload_mbps": 1.5,
+      "rtt_ms": 40.0,
       "http_response_time_variation_ms": 6.4,
       "http_response_time_variation_label": "variation du temps de réponse HTTP",
       "wifi": {
         "available": true,
-        "rssi_dbm": -81,
-        "link_speed_mbps": 18,
+        "rssi_dbm": -82,
+        "rssi_class": "faible",
+        "link_speed_mbps": 12,
         "band_ghz": 2.4,
         "connection_state": "connected"
       }
@@ -232,53 +347,104 @@ Les recommandations restent des conseils. Elles ne déclenchent pas un incident.
 }
 ```
 
-Les nombres de cet exemple sont fictifs, pour illustrer le contrat.
+Exemple non concluant, aligné sur S5 :
+
+```json
+{
+  "data": {
+    "diagnostic_status": "inconclusive",
+    "conclusion_code": "resultat_insuffisant",
+    "confidence": 0.20,
+    "hypotheses": [],
+    "limitations": [
+      {
+        "code": "wifi_indisponible",
+        "label": "Le RSSI n'est pas disponible. Cette absence n'est pas une preuve que le Wi-Fi est correct."
+      },
+      {
+        "code": "causes_non_departagees",
+        "label": "Le débit descendant est faible, mais le Wi-Fi et le chemin Internet ne peuvent pas être départagés."
+      }
+    ]
+  }
+}
+```
 
 ## 6. Scénarios de test
 
-| Id | Entrées principales | Diagnostic attendu | Confiance indicative | Recommandation |
-| --- | --- | --- | --- | --- |
-| S1 | Serveur `/health` en échec, pas de transfert | `test_invalide_ou_serveur_indisponible` | 0.80 | Réessayer, ne pas conclure sur la ligne |
-| S2 | Débits et latence absents | `resultat_insuffisant` | 0.20 | Relancer un test complet |
-| S3 | Wi-Fi connecté, RSSI `-82`, liaison `12`, descendant `2.8` | `degradation_probable_wifi` | ~0.70 | Se rapprocher du routeur, relancer |
-| S4 | Wi-Fi connecté, RSSI `-55`, descendant `3.0`, un seul serveur | `degradation_probable_connexion` | ~0.52 | Relancer plus tard, signaler si persistant |
-| S5 | Wi-Fi `permission_denied`, descendant `3.0`, latence `35` | `resultat_insuffisant` ou connexion possible à faible confiance | ≤ 0.45 | Autoriser la collecte Wi-Fi, relancer |
-| S6 | Hors Wi-Fi (`not_connected_to_wifi`), descendant `40`, latence `25` | `connexion_satisfaisante` | ~0.60 | Aucune action urgente |
-| S7 | RSSI `-58`, descendant `45`, latence `120` | `latence_anormale` | ~0.58 | Relancer, signaler si la latence reste élevée |
-| S8 | Variation HTTP `40`, autres indicateurs normaux | `connexion_satisfaisante` + hypothèse faible de stabilité | globale ~0.55 | Surveiller, ne pas surinterpréter la variation HTTP |
-| S9 | RSSI `-80` et latence `110`, descendant `4` | hypothèses Wi-Fi **et** latence | 0.60 / 0.50 | Traiter d'abord le Wi-Fi, puis relancer |
-| S10 | `packet_loss_available=false` partout | jamais `perte_de_paquets` | — | Afficher « non disponible » |
-| S11 | Offre déclarée absente, descendant `8` | pas de phrase « sous l'offre Moov » | selon autres règles | Indiquer que l'offre n'est pas connue |
-| S12 | Offre déclarée `50` Mbit/s, descendant `10`, RSSI `-50` | `degradation_probable_connexion` | ~0.55 | Comparaison au débit **déclaré**, non vérifié |
-| S13 | Historique : 3 tests Wi-Fi faible | même conclusion, confiance +1 palier | plafonnée à 0.82 | Même conseil Wi-Fi |
-| S14 | Serveur lent, `server_response_quality=degraded`, débit bas | serveur d'abord, confiance connexion plafonnée | ≤ 0.40 pour la connexion | Réessayer, ne pas accuser la fibre |
-| S15 | Mesures contradictoires, Wi-Fi inconnu | `resultat_insuffisant` | < 0.35 | Relancer dans d'autres conditions |
+Les entrées ci-dessous sont complètes, pour que chaque confiance soit recalculable. Les débits e2e ne sont pas des mesures Moov.
 
-Les scénarios S5 et S6 couvrent l'indisponibilité Wi-Fi. Aucun scénario n'attend « fibre coupée ».
+| Id | Entrées | `diagnostic_status` | `conclusion_code` | Confiance | Recommandation |
+| --- | --- | --- | --- | --- | --- |
+| S1 | serveur `unavailable`, health en échec, transfert nul | `inconclusive` | `test_invalide_ou_serveur_indisponible` | `0.80` | Réessayer, aucune conclusion sur la ligne |
+| S2 | serveur `ok`, descendant et latence absents | `inconclusive` | `resultat_insuffisant` | `0.20` | Relancer un test complet |
+| S3 | `ok`, Wi-Fi connecté, RSSI `-82`, liaison `12`, desc. `2.8`, mont. `1.5`, latence `40` | `conclusive` | `degradation_probable_wifi` | `0.57` | Se rapprocher du routeur, relancer |
+| S4 | `ok`, RSSI `-55`, desc. `3.0`, mont. `2.0`, latence `30`, un serveur | `conclusive` | `degradation_probable_connexion` | `0.35` | Relancer plus tard, signaler si persistant |
+| S5 | `ok`, Wi-Fi `permission_denied`, desc. `3.0`, mont. `2.0`, latence `35` | `inconclusive` | `resultat_insuffisant` | `0.20` | Autoriser la collecte Wi-Fi, relancer |
+| S6 | `ok`, hors Wi-Fi, desc. `40`, mont. `10`, latence `25` | `conclusive` | `connexion_satisfaisante` | `0.45` | Aucune action urgente |
+| S7 | `ok`, RSSI `-58`, desc. `45`, mont. `10`, latence `120`, variation `10` | `conclusive` | `latence_anormale` | `0.45` | Relancer, signaler si la latence reste élevée |
+| S8 | `ok`, RSSI `-58`, desc. `45`, mont. `10`, latence `30`, variation `40` | `conclusive` | `connexion_satisfaisante` | `0.57` | Surveiller, sans faire de la variation HTTP un diagnostic |
+| S9 | `ok`, RSSI `-80`, liaison `30`, desc. `4`, mont. `2`, latence `110` | `inconclusive` | `resultat_insuffisant` | `0.45` | Relancer ; Wi-Fi et latence restent deux causes possibles |
+| S10 | `ok`, RSSI `-55`, desc. `40`, mont. `10`, latence `25`, perte non disponible | `conclusive` | `connexion_satisfaisante` | `0.57` | Afficher « perte de paquets : non disponible » |
+| S11 | `ok`, offre absente, RSSI `-55`, desc. `8`, mont. `3`, latence `30` | `conclusive` | `connexion_satisfaisante` | `0.57` | Indiquer que l'offre n'est pas connue |
+| S12 | `ok`, `declared_download_mbps=50`, montant déclaré absent, RSSI `-50`, desc. `10`, mont. `8`, latence `30` | `conclusive` | `degradation_probable_connexion` | `0.35` | Comparer seulement le descendant déclaré |
+| S13 | mêmes entrées que S3, plus 3 tests récents Wi-Fi faible | `conclusive` | `degradation_probable_wifi` | `0.65` | Même conseil Wi-Fi |
+| S14 | serveur `degraded`, health joignable, RSSI `-55`, desc. `3`, mont. `2`, latence `40` | `inconclusive` | `anomalie_probable_serveur_mesure` | `0.40` | Réessayer ; ne pas conclure sur la connexion |
+| S15 | `ok`, Wi-Fi inconnu, desc. `3`, mont. `2`, latence `120` | `inconclusive` | `resultat_insuffisant` | `0.45` | Relancer dans d'autres conditions |
+
+S5 et S6 couvrent l'indisponibilité Wi-Fi. Aucun scénario n'attend « fibre coupée ». S10 n'attend jamais `perte_de_paquets`.
+
+### 6.1. Détail du calcul
+
+| Id | Base | Paliers | Somme | Bornée | Note |
+| --- | --- | --- | --- | --- | --- |
+| S1 | `0.70` | `+0.10` deux signaux d'invalidité | `0.80` | `0.80` | chemin A |
+| S2 | `0.20` | aucun | `0.20` | `0.20` | aucune hypothèse |
+| S3 | `0.40` | `+0.12` G_radio ; `+0.05` G_qualite | `0.57` | `0.57` | G_debit non recompté |
+| S4 | `0.40` | `+0.05` G_qualite ; `-0.10` M_un_serveur | `0.35` | `0.35` | `0.35` n'est pas `< 0.35` |
+| S5 | `0.20` | aucun | `0.20` | `0.20` | R3, R4 non émise |
+| S6 | `0.40` | `+0.05` test complet | `0.45` | `0.45` | hors Wi-Fi, pas de bonus RSSI |
+| S7 | `0.40` | `+0.05` G_qualite | `0.45` | `0.45` | variation `10` : pas de G_temps |
+| S8 | `0.40` | `+0.12` RSSI correct ; `+0.05` test complet | `0.57` | `0.57` | variation en limitation |
+| S9 | Wi-Fi `0.40` ; latence `0.40` | chacun `+0.05` | `0.45` / `0.45` | `0.45` | écart `0.00 < 0.08` |
+| S10 | `0.40` | `+0.12` RSSI correct ; `+0.05` test complet | `0.57` | `0.57` | perte non disponible |
+| S11 | `0.40` | `+0.12` RSSI correct ; `+0.05` test complet | `0.57` | `0.57` | desc. `8 >= 5` |
+| S12 | `0.40` | `+0.05` G_qualite ; `-0.10` M_un_serveur | `0.35` | `0.35` | desc. `10 < 25` ; mont. `8 >= 1` |
+| S13 | `0.40` | `+0.12` G_radio ; `+0.05` G_qualite ; `+0.08` G_historique | `0.65` | `0.65` | sous le plafond `0.82` |
+| S14 | `0.40` | aucun bonus serveur `ok` | `0.40` | `0.40` | réseau limité : `0.40 - 0.10 - 0.20 = 0.10` |
+| S15 | latence `0.40` | `+0.05` G_qualite | `0.45` | `0.45` | R9 : Wi-Fi inconnu et débit faible |
 
 ## 7. Emplacement du moteur
 
-**Phase 4 :** règles dans Laravel, module `Diagnosis`, versionnées, testées unitairement. Laravel orchestre déjà sessions et résultats. Python n'est pas requis pour un moteur de règles explicable.
+**Phase 4 :** règles dans Laravel, module `Diagnosis`, versionnées, testées unitairement.
 
-**Plus tard :** Python pourra consommer les mêmes indicateurs pour statistiques, corrélation (Phase 6) et prédiction (Phase 8). Le contrat JSON ci-dessus reste la sortie métier. FastAPI seulement si un appel interne devient nécessaire.
+**Plus tard :** Python pour statistiques, corrélation et prédiction. Le contrat JSON ci-dessus reste la sortie métier.
 
-Préparation sans coder le moteur maintenant :
+Le moteur n'est pas codé tant que Martial n'a pas donné la validation finale de cette version.
 
-- conserver `diagnosis_runs`, `diagnosis_findings`, `recommendations` déjà migrés ;
-- prévoir `engine_version` et `ruleset_version` ;
-- garder les seuils hors du code d'interface ;
-- ne pas exposer `GET /tests/{id}/diagnosis` tant que Martial n'a pas validé cette conception.
+## 8. Tableau de cohérence interne
 
-## 8. Décisions à faire valider par Martial
+| Élément | Règle | Formule | Scénario | JSON |
+| --- | --- | --- | --- | --- |
+| Serveur `unavailable` | R1 | chemin A | S1 `0.80` | `hypotheses=[]`, `inconclusive` |
+| Serveur `degraded` | R10 | chemin B | S14 `0.40` | conclusion serveur, réseau limité |
+| Serveur `ok` | R2 à R8 | chemins C et D | S3, S4, S6, S7, S8 | diagnostic normal |
+| RSSI intermédiaire | 2.2, R2, R3 | pas de classe automatique | aucun scénario ne classe `-70` en faible ou correct | `rssi_class=intermediaire` |
+| Wi-Fi absent | R3 | donnée absente | S5, S15 | limitation, pas preuve contraire |
+| Débits déclarés | R8, 2.3 | comparaison par sens | S11, S12 | limitation si un sens manque |
+| `resultat_insuffisant` | R9 | `< 0.35` ou causes inséparables | S2, S5, S9, S15 | conclusion, jamais une hypothèse |
+| Variation HTTP | R6 | appoint `+0.04` seulement avec R5 | S8 | limitation, pas une cause |
+| Plafond / plancher | 4.2 | `[0.10, 0.82]`, plancher utile `0.35` | S4 et S12 à `0.35` | `confidence` exacte |
 
-1. Valider les quatre familles obligatoires : Wi-Fi, chemin Internet possible, serveur de mesure, non concluant.
-2. Confirmer que `perte_de_paquets` n'est pas une conclusion tant que l'indicateur reste non disponible.
-3. Confirmer que la variation HTTP n'a qu'un rôle d'appoint, jamais de diagnostic principal.
-4. Valider les seuils initiaux du tableau, ou en proposer d'autres, en rappelant qu'ils ne sont pas officiels Moov.
-5. Valider l'ajout ultérieur de `declared_download_mbps` / `declared_upload_mbps` déclaratifs, sans invention d'offre.
-6. Valider la méthode de confiance et le plafond `0.82`.
-7. Valider le format JSON et les scénarios S1 à S15.
-8. Confirmer Laravel comme emplacement du moteur Phase 4.
-9. Autoriser ensuite le code du moteur, seulement après cette validation.
+## 9. Décisions à faire valider par Martial
 
-Tant que ces points ne sont pas validés, le moteur n'est pas implémenté.
+1. Les quatre familles, avec serveur `unavailable` distinct de serveur `degraded`.
+2. La classification RSSI : faible, intermédiaire, correct.
+3. La comparaison séparée des débits déclarés descendant et montant.
+4. La formule définitive, le plafond `0.82` et le plancher `0.35`.
+5. Le JSON `diagnostic_status`, `conclusion_code`, `hypotheses`, `limitations`.
+6. Les 15 scénarios et leurs confiances recalculées.
+7. Laravel comme emplacement du moteur.
+8. L'autorisation de coder le moteur, seulement après cette validation finale.
+
+Tant que ces points ne sont pas validés, le moteur n'est pas implémenté. La PR #5 n'est pas fusionnée.

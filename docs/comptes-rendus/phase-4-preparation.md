@@ -12,6 +12,7 @@ Appliquer les décisions de Martial après la Phase 3 (perte de paquets, variati
 - Collecte Wi-Fi Android : RSSI, vitesse de liaison, fréquence, bande, état de connexion, chacun facultatif avec statut et provenance. SSID et BSSID jamais collectés. La collecte n'empêche pas l'envoi d'une mesure. Laravel respecte le consentement `measurements` et l'isolation par abonné.
 - Documentation des adresses : émulateur `10.0.2.2`, téléphone = IP locale du PC, HTTPS prévu pour la production.
 - Rédaction de `docs/11-conception-moteur-diagnostic.md`. Le moteur n'est pas implémenté.
+- Après relecture de Martial : distinction serveur `unavailable` / `degraded` / `ok`, formule de confiance explicite, 15 scénarios recalculés, JSON séparé en `diagnostic_status`, `conclusion_code`, `hypotheses` et `limitations`. RSSI intermédiaire entre `-75` et `-67`. Comparaison séparée des débits déclarés descendant et montant.
 
 ## 3. Architecture ou fichiers concernés
 
@@ -83,9 +84,9 @@ Non réalisé : parcours réel dans un émulateur Android ou sur un téléphone.
 - perte de paquets toujours non disponible ;
 - variation HTTP limitée aux temps de réponse HTTP, sans valeur de jitter réseau strict ;
 - collecte Wi-Fi réelle non exécutée sur un appareil Android dans cet environnement ;
-- moteur de diagnostic non codé, en attente de validation de `docs/11` ;
+- moteur de diagnostic non codé, en attente de validation finale de `docs/11` après les corrections de relecture ;
 - hébergement HTTPS de démonstration toujours ouvert.
 
 ## 10. Prochaine étape
 
-Martial valide ou amende `docs/11-conception-moteur-diagnostic.md`. Le code du moteur de diagnostic ne commence qu'après cette validation.
+Martial valide ou amende la version corrigée de `docs/11-conception-moteur-diagnostic.md`. Le code du moteur de diagnostic ne commence qu'après cette validation finale. La PR #5 n'est fusionnée qu'après cette validation, si les 8 vérifications GitHub restent vertes.

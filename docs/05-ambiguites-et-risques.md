@@ -217,4 +217,4 @@ Encore ouvertes, à trancher avant le code du moteur Phase 4 ou plus tard :
 19. **Canal mail de production** pour vérification d'e-mail et reset : le local utilise le journal Laravel.
 20. **Durées de conservation** des sessions, journaux et futures pièces jointes.
 21. **Protocole de perte de paquets** : rester sur « non disponible » jusqu'à une méthode UDP ou ICMP fiable.
-22. **Conception du moteur de diagnostic** : voir [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md). Le code du moteur attend la validation de Martial.
+22. **Conception du moteur de diagnostic** : voir [11-conception-moteur-diagnostic.md](11-conception-moteur-diagnostic.md). Martial a validé l'orientation générale et les quatre familles, puis demandé trois corrections : serveur `unavailable` / `degraded` / `ok`, formule de confiance recalculée, séparation conclusion / hypothèses / limitations. La version corrigée attend la validation finale. Le code du moteur n'est pas commencé. La PR #5 n'est pas fusionnée.
