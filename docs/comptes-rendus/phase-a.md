@@ -13,7 +13,7 @@ Clore la Phase 6 en rendant immuable la nature simulée ou réelle d'un épisode
 - Si cette autre nature est sous le seuil, aucun nouvel épisode n'est ouvert.
 - Ce n'est pas une disparition : `disparue` reste réservé à deux évaluations négatives.
 - L'événement append-only `episode_ended` porte le motif `source_changed`. `AuditLogger` enregistre `alert.episode_ended`.
-- Si l'évaluation est positive, un nouvel épisode `a_qualifier` s'ouvre avec la bonne nature.
+- Un nouvel épisode `a_qualifier` n'est ouvert que si l'autre périmètre satisfait indépendamment les seuils.
 - La qualification humaine de l'ancien épisode reste sur cet épisode et ne se transmet jamais.
 - Une évaluation vide (`sample_size=0`) n'est pas traitée comme un changement de nature, afin de conserver la disparition d'un épisode simulé.
 - `CORRELATION_SCHEDULER_ENABLED=false` reste la valeur par défaut.

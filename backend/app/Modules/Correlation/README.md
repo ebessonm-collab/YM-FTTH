@@ -14,5 +14,8 @@ Une fenêtre mixte ne déclenche pas `source_changed` tant que l'épisode
 conserve des données de sa propre nature.
 `source_changed` reste réservé au vrai changement de nature, lorsque
 l'épisode n'a plus aucune donnée admissible de sa nature.
+L'ancien épisode est alors clos. Un nouvel épisode `a_qualifier` n'est
+ouvert que si l'autre périmètre satisfait indépendamment les seuils.
+Si l'autre périmètre reste sous le seuil, aucun nouvel épisode n'est ouvert.
 
 La zone utilisée est une zone déclarée de profil, pas une position certifiée.

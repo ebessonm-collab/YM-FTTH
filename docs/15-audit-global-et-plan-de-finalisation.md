@@ -114,7 +114,7 @@ Ces suites ne remplacent pas un essai sur téléphone Android réel ni une campa
 
 ## 5. Défauts connus
 
-1. **`AlertEpisodeService::refreshEpisode()`** recopiait `is_simulated` et `simulation_label` à chaque observation positive. Ce défaut est traité en Phase A : la nature d'un épisode est immuable. Un changement de nature clôt l'épisode avec le motif `source_changed` et, si l'évaluation est positive, ouvre un nouvel épisode `a_qualifier`.
+1. **`AlertEpisodeService::refreshEpisode()`** recopiait `is_simulated` et `simulation_label` à chaque observation positive. Ce défaut est traité en Phase A : la nature d'un épisode est immuable. Un changement de nature clôt l'ancien épisode avec le motif `source_changed`. Un nouvel épisode `a_qualifier` n'est ouvert que si l'autre périmètre satisfait indépendamment les seuils. Si l'autre périmètre reste sous le seuil, aucun nouvel épisode n'est ouvert.
 2. **Planificateur désactivé par défaut.** `CORRELATION_SCHEDULER_ENABLED=false` reste la valeur par défaut. L'évaluation manuelle `correlation:evaluate` reste possible. Aucune activation des alertes réelles n'est autorisée avant validation de la séparation simulé/réel. Cette validation comprend les tests d'idempotence, de concurrence et de non-mélange des épisodes.
 3. **Zone déclarée de profil.** `zone_source=profile` n'est pas une localisation physique vérifiée. Une validation fiable est requise avant production.
 4. **Perte de paquets « non disponible ».** Elle n'est jamais déduite d'HTTP/TCP.
@@ -209,7 +209,7 @@ L'ordre validé est A → B → C et D → E → F → G. Les développements de
 **Contenu :**
 
 - corriger `refreshEpisode` pour rendre immuable la nature simulée ou réelle d'un épisode ;
-- si la nature change, clore l'épisode et ouvrir un nouvel épisode `a_qualifier` ;
+- si la nature change, clore l'ancien épisode avec `source_changed` ; n'ouvrir un nouvel épisode `a_qualifier` que si l'autre périmètre satisfait indépendamment les seuils ; si l'autre périmètre reste sous le seuil, n'ouvrir aucun nouvel épisode ;
 - tests simulé → réel, réel → simulé, idempotence, concurrence ;
 - conserver `CORRELATION_SCHEDULER_ENABLED=false` par défaut ;
 - n'autoriser aucune activation des alertes réelles avant validation de la séparation simulé/réel ;
