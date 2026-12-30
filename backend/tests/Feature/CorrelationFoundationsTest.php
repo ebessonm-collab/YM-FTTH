@@ -237,7 +237,7 @@ class CorrelationFoundationsTest extends TestCase
 
         $this->assertDatabaseCount('alerts', 0);
         $this->assertDatabaseCount('incident_reports', 0);
-        $this->getJson('/api/v1/operator/alerts')->assertNotFound();
+        $this->getJson('/api/v1/operator/alerts')->assertForbidden();
     }
 
     public function test_successive_episodes_are_allowed_but_two_active_episodes_are_rejected(): void

@@ -1,6 +1,6 @@
 # Moteur de corrélation collective — Phase 6 PR B
 
-**Statut :** moteur déterministe implémenté. Aucune alerte n'est générée.  
+**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement.  
 **Base :** `main` au commit `43e04345`.  
 **Référence PR A :** [13-fondations-correlation-phase-6.md](13-fondations-correlation-phase-6.md).
 
@@ -14,7 +14,7 @@ Le moteur analyse, pour une zone et un instant T :
 - les diagnostics individuels déjà calculés ;
 - les signalements soumis.
 
-Il produit un résultat structuré. Il n'écrit rien dans `alerts`, `alert_observations`, `incidents` ou `incident_reports`. Il n'ouvre aucune route et ne planifie aucun job.
+Il produit un résultat structuré. Le calcul lui-même n'écrit rien. La PR C appelle ce moteur, puis persiste un épisode candidat. Aucun incident n'est créé.
 
 ## 2. Paramètres
 
@@ -90,7 +90,7 @@ Un signalement n'est admissible géographiquement que si :
 
 Une zone fournie seulement par le client ne suffit pas.
 
-Limite restante : la zone de profil reste déclarative. L'activation d'alertes automatiques devra encore décider si cette déclaration suffit hors prototype.
+Pour le prototype, Martial valide l'utilisation de la zone déclarée dans le profil. Cette zone n'est jamais présentée comme une localisation physique vérifiée. Une validation fiable de l'appartenance à une zone sera nécessaire avant la mise en production.
 
 ## 5. Admissibilité des mesures
 
@@ -171,11 +171,32 @@ Le moteur explique un refus : `absence_de_donnees`, `seuil_abonnes_non_atteint`,
 
 Aucun nom, e-mail, téléphone, identifiant d'abonné ou description libre n'y figure.
 
-## 10. Hors périmètre
+## 10. PR C — épisodes, job et qualification
 
-- job ou commande périodique ;
-- écriture d'alertes ;
-- routes et écrans d'alertes ;
-- confirmation ou rejet ;
-- transformation en incident ;
-- Phase 7.
+Le job `CorrelateZoneWindowJob` et la commande `correlation:evaluate` appellent le moteur sans le réécrire. L'exécution manuelle reste toujours possible.
+
+Le planificateur automatique est désactivé par défaut (`CORRELATION_SCHEDULER_ENABLED=false`). Il ne s'inscrit que si cette variable vaut `true`. L'intervalle lu en base reste 5 minutes par défaut. `withoutOverlapping()` reste actif.
+
+Une alerte est un épisode :
+
+- première observation positive : `status=a_qualifier`, `observation_state=nouvelle` ;
+- observations positives **consécutives** les plus récentes atteignant `persistence_min_observations` : même épisode, `persistante` ;
+- une observation négative interrompt la séquence positive ; l'épisode reste `nouvelle` tant que deux positives consécutives ne sont pas revenues ;
+- disparition après `disappearance_missed_evaluations` évaluations négatives consécutives : `disparue`, `episode_state=ended` ;
+- nouvelle anomalie ensuite : nouvel épisode distinct.
+
+La qualification humaine (`a_qualifier`, `confirmee`, `rejetee`) reste indépendante de l'état d'observation.
+
+Idempotence : verrou transactionnel, index unique partiel des épisodes actifs, unicité `(alert_id, observed_at)`. Rejouer la même évaluation ne crée rien. Deux jobs concurrents n'ouvrent qu'un épisode actif.
+
+Une alerte n'est jamais confirmée automatiquement. Support et superviseur qualifient dans leur zone. L'analyste lit seulement. L'administrateur a une lecture globale.
+
+Chaque alerte porte `zone_declaree_profil` : la zone vient du profil déclaré, ce n'est pas une position certifiée. Pour le prototype, cette zone déclarée est acceptée. Une validation fiable de l'appartenance à une zone sera nécessaire avant la mise en production.
+
+Les seuils 10 / 40 % / 15 min / 5 min et les paramètres de persistance restent expérimentaux.
+
+## 11. Hors périmètre
+
+- transformation alerte → incident ;
+- dashboard Vue et carte (PR D / Phase 7) ;
+- notifications externes.

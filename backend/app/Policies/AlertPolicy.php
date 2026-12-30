@@ -31,6 +31,16 @@ class AlertPolicy
             return false;
         }
 
-        return $this->view($user, $alert) || $user->hasPermission(PermissionCatalog::ALERTS_READ_ALL);
+        return $this->view($user, $alert);
+    }
+
+    public function confirm(User $user, Alert $alert): bool
+    {
+        return $user->hasPermission(PermissionCatalog::ALERTS_CONFIRM) && $this->view($user, $alert);
+    }
+
+    public function reject(User $user, Alert $alert): bool
+    {
+        return $user->hasPermission(PermissionCatalog::ALERTS_REJECT) && $this->view($user, $alert);
     }
 }

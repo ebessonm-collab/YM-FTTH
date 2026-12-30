@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IsolationController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\OperatorAlertController;
 use App\Http\Controllers\Api\V1\OperatorReportController;
 use App\Http\Controllers\Api\V1\OperatorTestController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -77,6 +78,10 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('/operator/reports/{report}', [OperatorReportController::class, 'update']);
             Route::post('/operator/reports/{report}/assign-zone', [OperatorReportController::class, 'assignZone']);
             Route::get('/operator/tests', [OperatorTestController::class, 'index']);
+            Route::get('/operator/alerts', [OperatorAlertController::class, 'index']);
+            Route::get('/operator/alerts/{alert}', [OperatorAlertController::class, 'show']);
+            Route::post('/operator/alerts/{alert}/confirm', [OperatorAlertController::class, 'confirm']);
+            Route::post('/operator/alerts/{alert}/reject', [OperatorAlertController::class, 'reject']);
 
             Route::get('/notifications', [NotificationController::class, 'index']);
             Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);

@@ -65,6 +65,11 @@ class Alert extends Model
         return $this->hasMany(AlertObservation::class)->orderBy('observed_at');
     }
 
+    public function events(): HasMany
+    {
+        return $this->hasMany(AlertEvent::class)->orderBy('created_at');
+    }
+
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');

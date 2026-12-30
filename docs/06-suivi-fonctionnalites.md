@@ -117,11 +117,13 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | Élément | État |
 | --- | --- |
 | Fondations PR A | terminée | modèles, paramètres, épisodes, index, permissions |
-| Moteur de corrélation PR B | en relecture | zone figée à la création ; `wifi` et `autre` exclus du calcul ; aucune alerte générée |
+| Moteur de corrélation PR B | terminée | zone figée à la création ; `wifi` et `autre` exclus du calcul |
+| Job et épisodes PR C | en relecture | persistance consécutive ; planificateur désactivé par défaut |
 | Regroupement par zone et période | terminée | fenêtre UTC inclusive, `finished_at` et soumission |
 | Comptage d'abonnés distincts | terminée | `sample_size`, `distinct_subscribers`, ratio |
 | Contrôle des serveurs de mesure | terminée | `unknown`, `unavailable` et `degraded` exclus |
-| Génération d'alertes | non commencée |
+| Génération d'alertes | en relecture | épisodes candidats uniquement ; incidents hors périmètre |
+| Qualification humaine des alertes | en relecture | support/superviseur de zone ; analyste lecture seule |
 
 ## Phase 7 — Dashboard opérateur
 
