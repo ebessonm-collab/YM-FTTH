@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phase 5 implémentée, en attente de relecture. La Phase 6 n'est pas commencée.
+- **État :** Phases 0 à 6 fusionnées. L'audit global de finalisation est fusionné (PR #13). La Phase A clôt la séparation simulé/réel des épisodes d'alerte. Les incidents ne sont pas commencés.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -70,6 +70,9 @@ YM-FTTH/
 | [docs/11-conception-moteur-diagnostic.md](docs/11-conception-moteur-diagnostic.md) | Conception validée du moteur de diagnostic |
 | [docs/12-conception-signalements.md](docs/12-conception-signalements.md) | Conception validée des signalements |
 | [docs/13-fondations-correlation-phase-6.md](docs/13-fondations-correlation-phase-6.md) | Fondations Phase 6 PR A, détection non activée |
+| [docs/14-moteur-correlation-phase-6.md](docs/14-moteur-correlation-phase-6.md) | Moteur de corrélation et règle simulé/réel |
+| [docs/15-audit-global-et-plan-de-finalisation.md](docs/15-audit-global-et-plan-de-finalisation.md) | Audit global et plan de finalisation |
+| [docs/comptes-rendus/phase-a.md](docs/comptes-rendus/phase-a.md) | Compte rendu Phase A |
 | [docs/comptes-rendus/phase-5.md](docs/comptes-rendus/phase-5.md) | Compte rendu Phase 5 |
 | [docs/comptes-rendus/phase-0.md](docs/comptes-rendus/phase-0.md) | Compte rendu Phase 0 |
 | [docs/comptes-rendus/phase-1.md](docs/comptes-rendus/phase-1.md) | Compte rendu Phase 1 |
@@ -93,7 +96,11 @@ YM-FTTH/
 
 **Phase 5 — faite :** cycle de vie des signalements, feedback diagnostic, liste opérateur des tests, notifications in-app. Voir [docs/comptes-rendus/phase-5.md](docs/comptes-rendus/phase-5.md).
 
-**Phase 6 — PR A :** fondations de corrélation préparées, détection non activée. Voir [docs/13-fondations-correlation-phase-6.md](docs/13-fondations-correlation-phase-6.md).
+**Phase 6 — faite :** corrélation collective, épisodes candidats, qualification humaine, dashboard minimal des alertes. Voir [docs/14-moteur-correlation-phase-6.md](docs/14-moteur-correlation-phase-6.md) et [docs/comptes-rendus/phase-6-pr-d.md](docs/comptes-rendus/phase-6-pr-d.md).
+
+**Audit global — fait :** état du dépôt et plan de finalisation. Voir [docs/15-audit-global-et-plan-de-finalisation.md](docs/15-audit-global-et-plan-de-finalisation.md).
+
+**Phase A — faite dans cette branche, en attente de revue :** nature simulée ou réelle d'un épisode immuable. Un changement de nature clôt l'épisode (`source_changed`) et ouvre un nouvel épisode `a_qualifier`. Le planificateur reste désactivé par défaut. Voir [docs/comptes-rendus/phase-a.md](docs/comptes-rendus/phase-a.md).
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 

@@ -1,6 +1,6 @@
 # Moteur de corrélation collective — Phase 6 PR B
 
-**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement. La PR D affiche ces alertes dans le dashboard Vue.  
+**Statut :** moteur déterministe de la PR B. La PR C persiste les épisodes candidats sans confirmer automatiquement. La PR D affiche ces alertes dans le dashboard Vue. La Phase A rend immuable la nature simulée ou réelle d'un épisode.  
 **Base :** `main` au commit `43e04345`.  
 **Référence PR A :** [13-fondations-correlation-phase-6.md](13-fondations-correlation-phase-6.md).
 
@@ -217,11 +217,25 @@ Le dashboard consomme uniquement l'API opérateur existante, avec la session coo
 
 Aucun nom, e-mail ou téléphone d'abonné n'est affiché. Il n'y a pas de carte.
 
-### Décision de conception — passage simulé → réel
+### Règle appliquée — passage simulé → réel
 
-Cette règle n'est pas appliquée dans le backend de la PR D. Elle devra l'être avant toute activation opérationnelle.
+Cette règle est appliquée depuis la Phase A.
 
-Si un épisode actif change de source, de données simulées vers des données réelles ou l'inverse, l'épisode en cours doit être clos. Un nouvel épisode distinct doit alors s'ouvrir avec `status=a_qualifier`. Les deux natures de données ne doivent pas rester fusionnées dans le même épisode.
+La nature `is_simulated` et le `simulation_label` d'un épisode sont immuables. `refreshEpisode()` ne les réécrit plus.
+
+Si une évaluation porte des données homogènes d'une autre nature que l'épisode actif, ou un mélange simulé/réel :
+
+- l'épisode actif est clos avec `episode_state=ended` et `observation_state=source_changed` ;
+- ce n'est pas une disparition : `observation_state` n'est pas `disparue` ;
+- l'événement append-only `episode_ended` porte le motif `source_changed` dans `alert_events`, et `AuditLogger` enregistre `alert.episode_ended` ;
+- la qualification humaine de l'ancien épisode (`a_qualifier`, `confirmee` ou `rejetee`) reste sur cet épisode et ne se transmet jamais ;
+- si l'évaluation est positive, un nouvel épisode `a_qualifier` s'ouvre avec la nature de cette évaluation.
+
+Une évaluation vide (`sample_size=0`) n'est pas un changement de nature. Le moteur y pose `is_simulated=false` même après un épisode simulé ; la disparition après deux évaluations négatives reste inchangée.
+
+Les observations d'un épisode restent toutes de la même nature. L'index unique partiel n'autorise qu'un épisode actif par zone et par règle : la clôture puis l'ouverture se font dans la même transaction, sous `pg_advisory_xact_lock` et `lockForUpdate`.
+
+`CORRELATION_SCHEDULER_ENABLED=false` reste la valeur par défaut. Aucune alerte réelle n'est activée par cette règle.
 
 ## 12. Hors périmètre
 

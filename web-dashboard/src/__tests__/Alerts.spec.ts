@@ -4,7 +4,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AlertDetailView from '../views/AlertDetailView.vue'
 import AlertsListView from '../views/AlertsListView.vue'
 import LoginView from '../views/LoginView.vue'
-import { formatAbidjanDate } from '../alerts/labels'
+import { formatAbidjanDate, observationLabel } from '../alerts/labels'
 import { clearSession, login } from '../auth/session'
 
 const simulatedAlert = {
@@ -795,5 +795,10 @@ describe('Dashboard alertes', () => {
     expect(wrapper.text()).toContain('Valeur non reconnue : episode_note_interne')
     expect(wrapper.text()).toContain(formatAbidjanDate('2026-12-30T10:06:00+00:00'))
     expect(wrapper.text()).not.toContain('À qualifier → À qualifier')
+  })
+
+  it('affiche le libellé français du changement de nature des données', () => {
+    expect(observationLabel('source_changed')).toBe('Changement de nature des données')
+    expect(observationLabel('etat_inconnu')).toBe('Valeur non reconnue : etat_inconnu')
   })
 })

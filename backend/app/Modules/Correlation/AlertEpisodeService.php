@@ -19,6 +19,8 @@ class AlertEpisodeService
 
     public const ZONE_LIMIT = 'zone_declaree_profil';
 
+    public const SOURCE_CHANGED = 'source_changed';
+
     public function apply(ZoneEvaluationResult $result): ?Alert
     {
         $evaluatedAt = CarbonImmutable::parse($result->evaluatedAt)->utc();
@@ -26,17 +28,19 @@ class AlertEpisodeService
         return DB::transaction(function () use ($result, $evaluatedAt) {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [$result->zoneId.'|'.self::RULE_CODE]);
 
-            $active = Alert::query()
-                ->where('geographic_zone_id', $result->zoneId)
-                ->where('alert_type', self::ALERT_TYPE)
-                ->where('rule_code', self::RULE_CODE)
-                ->where('episode_state', 'active')
-                ->whereNull('ended_at')
-                ->lockForUpdate()
-                ->first();
+            $active = $this->lockActiveEpisode($result->zoneId);
 
             if ($active !== null && $this->alreadyObserved($active, $evaluatedAt)) {
                 return $active->fresh(['observations', 'evidence', 'events']);
+            }
+
+            if ($active !== null && $this->sourceChanged($active, $result)) {
+                $closed = $this->closeForSourceChange($active, $result, $evaluatedAt);
+                if (! $result->candidate) {
+                    return $closed;
+                }
+
+                return $this->openEpisode($result, $evaluatedAt);
             }
 
             if ($result->candidate) {
@@ -51,6 +55,36 @@ class AlertEpisodeService
 
             return $this->registerMiss($active, $result, $evaluatedAt);
         });
+    }
+
+    private function lockActiveEpisode(string $zoneId): ?Alert
+    {
+        return Alert::query()
+            ->where('geographic_zone_id', $zoneId)
+            ->where('alert_type', self::ALERT_TYPE)
+            ->where('rule_code', self::RULE_CODE)
+            ->where('episode_state', 'active')
+            ->whereNull('ended_at')
+            ->lockForUpdate()
+            ->first();
+    }
+
+    /**
+     * Une évaluation vide (sample_size = 0) n'est pas un changement de nature :
+     * le moteur y pose is_simulated=false même après un épisode simulé.
+     * Un mélange simulé/réel ne peut pas être rattaché à un épisode homogène.
+     */
+    private function sourceChanged(Alert $alert, ZoneEvaluationResult $result): bool
+    {
+        if ($result->mixedData) {
+            return true;
+        }
+
+        if ($result->sampleSize === 0) {
+            return false;
+        }
+
+        return (bool) $alert->is_simulated !== (bool) $result->isSimulated;
     }
 
     private function alreadyObserved(Alert $alert, CarbonImmutable $evaluatedAt): bool
@@ -86,7 +120,7 @@ class AlertEpisodeService
                 throw $exception;
             }
 
-            $existing = Alert::query()
+            $existing = $this->lockActiveEpisode($result->zoneId) ?? Alert::query()
                 ->where('geographic_zone_id', $result->zoneId)
                 ->where('alert_type', self::ALERT_TYPE)
                 ->where('rule_code', self::RULE_CODE)
@@ -95,9 +129,22 @@ class AlertEpisodeService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            return $this->alreadyObserved($existing, $evaluatedAt)
-                ? $existing
-                : $this->refreshEpisode($existing, $result, $evaluatedAt);
+            if ($this->alreadyObserved($existing, $evaluatedAt)) {
+                return $existing;
+            }
+
+            if ($this->sourceChanged($existing, $result)) {
+                $closed = $this->closeForSourceChange($existing, $result, $evaluatedAt);
+                if (! $result->candidate) {
+                    return $closed;
+                }
+
+                return $this->openEpisode($result, $evaluatedAt);
+            }
+
+            return $result->candidate
+                ? $this->refreshEpisode($existing, $result, $evaluatedAt)
+                : $this->registerMiss($existing, $result, $evaluatedAt);
         }
 
         $this->recordObservation($alert, $result, $evaluatedAt, true);
@@ -128,8 +175,6 @@ class AlertEpisodeService
             'distinct_subscribers' => $result->distinctSubscribers,
             'confidence' => $result->abnormalRatio,
             'config_version' => $result->configVersion,
-            'is_simulated' => $result->isSimulated,
-            'simulation_label' => $result->isSimulated ? Alert::SIMULATION_NOTICE : null,
             'window_started_at' => $result->windowStartedAt,
             'last_observed_at' => $evaluatedAt,
         ])->save();
@@ -144,6 +189,33 @@ class AlertEpisodeService
                 'observation_state' => $observationState,
             ]);
         }
+
+        return $alert->fresh(['observations', 'evidence', 'events']);
+    }
+
+    private function closeForSourceChange(Alert $alert, ZoneEvaluationResult $result, CarbonImmutable $evaluatedAt): Alert
+    {
+        $status = $alert->status;
+        $previousSimulated = (bool) $alert->is_simulated;
+
+        $alert->forceFill([
+            'episode_state' => 'ended',
+            'observation_state' => self::SOURCE_CHANGED,
+            'ended_at' => $evaluatedAt,
+        ])->save();
+
+        $this->recordEvent($alert, 'episode_ended', $status, $status, [
+            'reason' => self::SOURCE_CHANGED,
+            'observation_state' => self::SOURCE_CHANGED,
+            'previous_is_simulated' => $previousSimulated,
+            'incoming_is_simulated' => $result->isSimulated,
+            'incoming_mixed_data' => $result->mixedData,
+        ]);
+        AuditLogger::record('alert.episode_ended', null, Alert::class, $alert->id, [
+            'reason' => self::SOURCE_CHANGED,
+            'observation_state' => self::SOURCE_CHANGED,
+            'status' => $status,
+        ]);
 
         return $alert->fresh(['observations', 'evidence', 'events']);
     }
@@ -215,6 +287,7 @@ class AlertEpisodeService
                 'window_ended_at' => $result->windowEndedAt,
                 'zone_limit' => self::ZONE_LIMIT,
                 'mixed_data' => $result->mixedData,
+                'is_simulated' => $result->isSimulated,
             ],
         ]);
     }
