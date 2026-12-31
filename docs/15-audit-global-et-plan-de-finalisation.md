@@ -227,7 +227,7 @@ L'ordre validé est A → B → C et D → E → F → G. Les développements de
 ### Phase B — Incidents
 
 **Priorité :** P0  
-**État :** implémentée dans la branche Phase B, en attente de revue. Non fusionnée.  
+**État :** fusionnée (PR #15, merge `ae0caa80`).  
 **Dépendances :** Phase A close et autorisation explicite ; alerte confirmée distincte d'un incident  
 **Contenu :** transformation contrôlée d'une alerte confirmée, incident manuel selon permission, attribution, statuts, commentaires, historique, publication, clôture.
 
@@ -242,8 +242,9 @@ L'ordre validé est A → B → C et D → E → F → G. Les développements de
 ### Phase C — Finalisation mobile
 
 **Priorité :** P1  
+**État :** conception en cours. Aucun code applicatif à cette étape.  
 **Dépendances :** Phase B close et autorisation explicite  
-**Contenu :** sélecteur de fichiers, parcours de signalement, historique, notifications, incidents publiés, profil, UI mobile plus claire.
+**Contenu :** sélecteur de fichiers, parcours de signalement, historique, notifications, incidents publiés, profil, UI mobile plus claire. Voir [17-conception-mobile-phase-c.md](17-conception-mobile-phase-c.md).
 
 **Critères de validation :**
 
