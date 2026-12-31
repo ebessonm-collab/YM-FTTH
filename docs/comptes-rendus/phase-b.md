@@ -47,7 +47,7 @@ Permissions par rôle, isolation, transitions, alerte non confirmée, double tra
 
 ## 6. Résultats
 
-- `php artisan test` : 235 tests, 1216 assertions, tous verts
+- `php artisan test` : 235 tests, 1230 assertions, tous verts
 - `go test ./... -count=1` : 18 tests verts
 - `flutter analyze` : aucun problème
 - `flutter test` : 7 tests verts
@@ -62,7 +62,7 @@ Le catalogue donnait encore la transformation à l'analyste. Le libellé public 
 
 Permissions réalignées sur les décisions validées, y compris par migration de données. Libellé public aligné sur `Simulation — données fictives`. Publication simulée limitée aux zones de démonstration. Attribution refusée pour un abonné, un compte inactif ou un opérateur hors zone.
 
-`down()` de la migration de permissions restaure l'ancien catalogue, y compris `incidents.create.from_alert` pour l'analyste, parce que c'était l'état réel avant Phase B. Après un rollback, il faut rejouer la migration avant d'exposer à nouveau la transformation.
+`down()` de la migration de permissions restaure l'état antérieur des autres rôles et permissions, puis supprime les permissions ajoutées en Phase B. L'analyste ne récupère jamais `incidents.create.from_alert` : ce droit contredisait déjà la décision validée en Phase 6.
 
 ## 9. Limites
 

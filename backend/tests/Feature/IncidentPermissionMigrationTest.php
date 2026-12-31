@@ -94,12 +94,51 @@ class IncidentPermissionMigrationTest extends TestCase
         $migration = require database_path('migrations/2026_12_31_110000_phase_b_incident_permissions.php');
         $migration->down();
 
-        $analyst = Role::query()->where('name', 'analyst')->firstOrFail();
-        $supervisor = Role::query()->where('name', 'supervisor')->firstOrFail();
+        $analystRole = Role::query()->where('name', 'analyst')->firstOrFail();
+        $supervisorRole = Role::query()->where('name', 'supervisor')->firstOrFail();
+        $supportRole = Role::query()->where('name', 'support_agent')->firstOrFail();
+        $adminRole = Role::query()->where('name', 'administrator')->firstOrFail();
 
-        $this->assertTrue($analyst->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT)->exists());
-        $this->assertFalse($supervisor->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT)->exists());
+        $this->assertFalse($analystRole->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT)->exists());
+        $this->assertTrue($analystRole->permissions()->where('name', PermissionCatalog::INCIDENTS_READ)->exists());
+        $this->assertFalse($analystRole->permissions()->where('name', PermissionCatalog::INCIDENTS_COMMENT)->exists());
+        $this->assertFalse($supervisorRole->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT)->exists());
+        $this->assertTrue($supervisorRole->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_MANUAL)->exists());
+        $this->assertTrue($supervisorRole->permissions()->where('name', PermissionCatalog::INCIDENTS_ASSIGN)->exists());
+        $this->assertFalse($supervisorRole->permissions()->where('name', PermissionCatalog::INCIDENTS_PUBLISH)->exists());
+        $this->assertTrue($supportRole->permissions()->where('name', PermissionCatalog::INCIDENTS_READ)->exists());
+        $this->assertFalse($supportRole->permissions()->where('name', PermissionCatalog::INCIDENTS_COMMENT)->exists());
+        $this->assertTrue($adminRole->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT)->exists());
+        $this->assertFalse($adminRole->permissions()->where('name', PermissionCatalog::INCIDENTS_READ_ALL)->exists());
         $this->assertFalse(Permission::query()->where('name', PermissionCatalog::INCIDENTS_PUBLISH)->exists());
+
+        $zone = GeographicZone::query()->create([
+            'code' => 'ZONE-INC-DOWN',
+            'name' => 'Zone rollback permissions fictive',
+            'is_simulated' => true,
+        ]);
+        $analyst = $this->operator('analyst', $zone);
+        $alert = $this->confirmedAlert($zone);
+        Sanctum::actingAs($analyst);
+        $this->postJson('/api/v1/operator/alerts/'.$alert->id.'/to-incident', [
+            'title' => 'Tentative analyste après rollback',
+        ])->assertForbidden();
+
+        $migration->up();
+        $permissionCount = Permission::query()->count();
+        $pivotCount = DB::table('permission_role')->count();
+        $migration->up();
+
+        $this->assertSame($permissionCount, Permission::query()->count());
+        $this->assertSame($pivotCount, DB::table('permission_role')->count());
+        $this->assertFalse(
+            Role::query()->where('name', 'analyst')->firstOrFail()
+                ->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT)->exists()
+        );
+        $this->assertTrue(
+            Role::query()->where('name', 'supervisor')->firstOrFail()
+                ->permissions()->where('name', PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT)->exists()
+        );
     }
 
     public function test_seeder_matches_the_validated_incident_matrix(): void

@@ -45,12 +45,10 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Retour strict à l'état antérieur du catalogue, y compris
-        // incidents.create.from_alert pour l'analyste. Ce droit violait déjà
-        // les décisions Phase 6, mais c'était l'état réel avant Phase B.
-        // Le retirer ici ne serait plus un rollback : ce serait une nouvelle
-        // décision. Après un rollback, il faut donc rejouer cette migration
-        // avant d'exposer à nouveau la transformation d'alerte.
+        // Restaure l'état antérieur des autres rôles et permissions, puis
+        // supprime les permissions ajoutées en Phase B. L'analyste ne
+        // récupère jamais incidents.create.from_alert : ce droit
+        // contredisait déjà la décision validée en Phase 6.
         $ids = $this->existingPermissionIds($this->incidentPermissions);
         $this->syncIncidentPermissions($ids, $this->previousIncidentMatrix());
 
@@ -212,7 +210,6 @@ return new class extends Migration
             ],
             'analyst' => [
                 PermissionCatalog::INCIDENTS_READ,
-                PermissionCatalog::INCIDENTS_CREATE_FROM_ALERT,
             ],
             'supervisor' => [
                 PermissionCatalog::INCIDENTS_READ,

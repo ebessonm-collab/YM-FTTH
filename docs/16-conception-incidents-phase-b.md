@@ -261,4 +261,4 @@ La migration :
 - accorde au superviseur, à l'administrateur, au support et à l'analyste exactement les permissions incidents de la matrice validée ;
 - est idempotente.
 
-`down()` restaure l'état antérieur des rôles, y compris `incidents.create.from_alert` pour l'analyste. Ce droit violait déjà les décisions Phase 6, mais c'était l'état réel avant Phase B. Le retirer dans `down()` ne serait plus un retour à l'état antérieur. Après un rollback, il faut rejouer cette migration avant d'exposer à nouveau la transformation d'alerte.
+`down()` restaure l'état antérieur des autres rôles et permissions, puis supprime les permissions ajoutées en Phase B. L'analyste ne récupère jamais `incidents.create.from_alert` : ce droit contredisait déjà la décision validée en Phase 6.
