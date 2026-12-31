@@ -100,7 +100,9 @@ YM-FTTH/
 
 **Audit global — fait :** état du dépôt et plan de finalisation. Voir [docs/15-audit-global-et-plan-de-finalisation.md](docs/15-audit-global-et-plan-de-finalisation.md).
 
-**Phase A — faite dans cette branche, en attente de revue :** nature simulée ou réelle d'un épisode immuable. Un changement de nature clôt l'ancien épisode avec `source_changed`. Un nouvel épisode `a_qualifier` n'est ouvert que si l'autre périmètre satisfait indépendamment les seuils. Si l'autre périmètre reste sous le seuil, aucun nouvel épisode n'est ouvert. Le planificateur reste désactivé par défaut. Voir [docs/comptes-rendus/phase-a.md](docs/comptes-rendus/phase-a.md).
+**Phase A — faite :** nature simulée ou réelle d'un épisode immuable. Un changement de nature clôt l'ancien épisode avec `source_changed`. Un nouvel épisode `a_qualifier` n'est ouvert que si l'autre périmètre satisfait indépendamment les seuils. Si l'autre périmètre reste sous le seuil, aucun nouvel épisode n'est ouvert. Le planificateur reste désactivé par défaut. Voir [docs/comptes-rendus/phase-a.md](docs/comptes-rendus/phase-a.md).
+
+**Phase B — faite dans cette branche, en attente de revue :** cycle de vie des incidents, sans création automatique. L'analyste ne transforme pas d'alerte. Voir [docs/16-conception-incidents-phase-b.md](docs/16-conception-incidents-phase-b.md) et [docs/comptes-rendus/phase-b.md](docs/comptes-rendus/phase-b.md).
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 

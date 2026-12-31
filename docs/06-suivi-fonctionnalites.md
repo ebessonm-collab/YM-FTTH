@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase A, clôture de la Phase 6, 30 décembre 2026  
+**Dernière mise à jour :** Phase B, incidents, 31 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -134,7 +134,7 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | Indicateurs | non commencée |
 | Cartographie | non commencée |
 | Alertes | non commencée |
-| Incidents | conception Phase B | [16-conception-incidents-phase-b.md](16-conception-incidents-phase-b.md), en attente de validation |
+| Incidents | terminée | API Phase B ; écran reporté en Phase D ; [16-conception-incidents-phase-b.md](16-conception-incidents-phase-b.md) |
 | Analyses | non commencée |
 | Consultation des signalements par le support | non commencée |
 | Connexion opérateur | terminée | cookie Sanctum, Phase 2 |

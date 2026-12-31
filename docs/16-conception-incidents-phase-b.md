@@ -1,6 +1,6 @@
 # Conception des incidents — Phase B
 
-**Statut :** conception, en attente de validation. Aucun code applicatif n'est écrit à cette étape.  
+**Statut :** conception validée par Martial, avec précision sur la publication simulée. Implémentation autorisée.  
 **Base :** `main` au commit `acb12ff4c0b2a3fd40ccd34ab5f082e7a39d49d2` (fusion de la PR #14).  
 **Périmètre d'exécution :** Phase B du plan `docs/15`. Les critères historiques de `docs/10` Phase 7 qui concernent les incidents sont traités ici. Le dashboard opérateur complet reste en Phase D. Flutter reste en Phase C.
 
@@ -104,7 +104,7 @@ Isolation : un opérateur de zone qui demande un incident d'une autre zone reço
 - Un incident simulé n'est jamais présenté comme une observation réelle de Moov Africa.
 - La nature simulée ou réelle d'un incident est immuable après création.
 
-**Publication d'un incident simulé.** Recommandation : l'autoriser, uniquement avec `is_simulated=true` et le libellé visible `Simulation — données fictives`. L'interdire empêcherait toute démonstration du parcours abonné, puisque le prototype n'utilise pas de données opérateur réelles. Le risque est qu'un lecteur prenne la simulation pour un incident réel : le libellé obligatoire et l'interdiction de retirer `is_simulated` le réduisent. La publication d'un incident simulé sans ce marquage est refusée.
+**Publication d'un incident simulé.** Décision validée : un incident simulé peut être publié aux abonnés, avec le libellé obligatoire `Simulation — données fictives`, uniquement dans une zone de démonstration, c'est-à-dire une zone simulée ou fictive. Un incident simulé ne doit jamais être publié dans une zone réelle. Un abonné d'une zone réelle ne voit jamais d'incident fictif. La publication hors zone de démonstration est refusée. La lecture publiée d'une zone réelle exclut aussi tout incident simulé.
 
 Le contrat actuel renvoie `donnee_synthetique_demonstration`. Recommandation : aligner le libellé public sur `Simulation — données fictives`, déjà utilisé pour les alertes. C'est une déviation de la réponse actuelle de `GET /zones/{id}/published-incidents`, à valider.
 
@@ -200,20 +200,22 @@ Recommandation : Phase B livre l'API, les permissions et les tests. Le dashboard
 
 Flutter reste hors périmètre. La lecture des incidents publiés côté mobile appartient à la Phase C.
 
-## 12. Ambiguïtés et décisions à valider
+## 12. Décisions validées
 
-1. **Qui transforme une alerte confirmée ?** `docs/04` dit l'analyste. Les décisions Phase 6 et `docs/15` l'interdisent. **Recommandation :** superviseur et administrateur. Retirer `incidents.create.from_alert` à l'analyste. Ne pas l'accorder au support, qui qualifie l'alerte sans ouvrir l'incident.
-2. **Lecture globale des incidents.** **Recommandation :** ajouter `incidents.read.all` à l'administrateur seulement. Les autres rôles restent limités à leur zone de profil.
-3. **Permissions manquantes** pour publier, transitionner, commenter, rattacher. **Recommandation :** ajouter `incidents.publish`, `incidents.transition`, `incidents.comment`, `incidents.link_report`, attribuées selon la matrice du §4.
-4. **Machine d'états.** **Recommandation :** `ouvert` → `en_cours` → `resolu` → `clos`, avec retour `resolu` → `en_cours` motivé. `clos` terminal.
-5. **Publication d'un incident simulé.** **Recommandation :** autoriser, avec libellé obligatoire `Simulation — données fictives`. Ne jamais permettre de le présenter comme réel.
-6. **Libellé public actuel** `donnee_synthetique_demonstration`. **Recommandation :** le remplacer par `Simulation — données fictives`.
-7. **`PUT` générique et écriture libre d'événements** prévus par `docs/04`. **Recommandation :** ne pas les exposer. Actions explicites seulement.
-8. **Dépublication automatique à la clôture.** **Recommandation :** oui, journalisée.
-9. **Rattachement des signalements.** **Recommandation :** manuel, même zone, un signalement pour un seul incident, aucune identité dans la lecture publiée.
-10. **Dashboard Phase B.** **Recommandation :** reporter l'écran en Phase D. Phase B = API, permissions, tests.
-11. **Commentaires.** **Recommandation :** créer `incident_comments`. L'analyste peut commenter, sans autre action d'écriture.
-12. **Incident manuel et zone simulée.** **Recommandation :** si la zone est simulée, l'incident manuel est simulé. L'auteur ne peut pas le déclarer réel.
+Martial a validé les douze recommandations, avec une précision sur la publication simulée.
+
+1. Transformation d'une alerte confirmée : superviseur et administrateur. `incidents.create.from_alert` est retiré à l'analyste et n'est pas accordé au support.
+2. `incidents.read.all` est réservé à l'administrateur.
+3. Permissions ajoutées : `incidents.publish`, `incidents.transition`, `incidents.comment`, `incidents.link_report`, selon la matrice du §4.
+4. États : `ouvert` → `en_cours` → `resolu` → `clos`. Retour motivé `resolu` → `en_cours`. `clos` est terminal. La publication est hors statut.
+5. Un incident simulé peut être publié uniquement dans une zone de démonstration, avec le libellé `Simulation — données fictives`. Il ne peut pas être publié dans une zone réelle. Un abonné d'une zone réelle ne voit jamais d'incident fictif.
+6. Le libellé public `donnee_synthetique_demonstration` est remplacé par `Simulation — données fictives`.
+7. Pas de `PUT` générique ni d'écriture libre d'événements. Les actions sont dédiées. L'écart avec `docs/04` est documenté et validé.
+8. La clôture dépublie automatiquement, et cette dépublication est journalisée.
+9. Rattachement manuel des signalements, même zone, un signalement pour un seul incident, aucune identité dans la lecture publiée.
+10. L'écran dashboard des incidents est reporté en Phase D.
+11. Table `incident_comments`. L'analyste peut commenter, sans autre écriture.
+12. Un incident manuel sur une zone simulée est simulé et ne peut pas être déclaré réel.
 
 ## 13. Risques
 
@@ -231,4 +233,4 @@ Flutter reste hors périmètre. La lecture des incidents publiés côté mobile 
 
 ## 14. Suite
 
-Cette étape s'arrête à la conception. L'implémentation attend la validation explicite de Martial sur les décisions du §12. Aucune migration, route ou contrôleur n'est ajouté ici.
+Les décisions du §12 sont validées. L'implémentation suit cette conception. L'écran dashboard reste en Phase D. Flutter reste en Phase C.

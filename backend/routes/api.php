@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\IsolationController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OperatorAlertController;
+use App\Http\Controllers\Api\V1\OperatorIncidentController;
 use App\Http\Controllers\Api\V1\OperatorReportController;
 use App\Http\Controllers\Api\V1\OperatorTestController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -82,6 +83,16 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/operator/alerts/{alert}', [OperatorAlertController::class, 'show']);
             Route::post('/operator/alerts/{alert}/confirm', [OperatorAlertController::class, 'confirm']);
             Route::post('/operator/alerts/{alert}/reject', [OperatorAlertController::class, 'reject']);
+            Route::post('/operator/alerts/{alert}/to-incident', [OperatorIncidentController::class, 'transform']);
+            Route::get('/operator/incidents', [OperatorIncidentController::class, 'index']);
+            Route::post('/operator/incidents', [OperatorIncidentController::class, 'store']);
+            Route::get('/operator/incidents/{incident}', [OperatorIncidentController::class, 'show']);
+            Route::post('/operator/incidents/{incident}/assign', [OperatorIncidentController::class, 'assign']);
+            Route::post('/operator/incidents/{incident}/comments', [OperatorIncidentController::class, 'comment']);
+            Route::post('/operator/incidents/{incident}/transition', [OperatorIncidentController::class, 'transition']);
+            Route::post('/operator/incidents/{incident}/publish', [OperatorIncidentController::class, 'publish']);
+            Route::post('/operator/incidents/{incident}/unpublish', [OperatorIncidentController::class, 'unpublish']);
+            Route::post('/operator/incidents/{incident}/reports', [OperatorIncidentController::class, 'linkReport']);
 
             Route::get('/notifications', [NotificationController::class, 'index']);
             Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
