@@ -134,7 +134,7 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | Indicateurs | non commencée |
 | Cartographie | non commencée |
 | Alertes | non commencée |
-| Incidents | non commencée |
+| Incidents | conception Phase B | [16-conception-incidents-phase-b.md](16-conception-incidents-phase-b.md), en attente de validation |
 | Analyses | non commencée |
 | Consultation des signalements par le support | non commencée |
 | Connexion opérateur | terminée | cookie Sanctum, Phase 2 |

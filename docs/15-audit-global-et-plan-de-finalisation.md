@@ -227,6 +227,7 @@ L'ordre validé est A → B → C et D → E → F → G. Les développements de
 ### Phase B — Incidents
 
 **Priorité :** P0  
+**État :** conception en cours, en attente de validation. Aucune implémentation.  
 **Dépendances :** Phase A close et autorisation explicite ; alerte confirmée distincte d'un incident  
 **Contenu :** transformation contrôlée d'une alerte confirmée, incident manuel selon permission, attribution, statuts, commentaires, historique, publication, clôture.
 
