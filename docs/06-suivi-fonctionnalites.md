@@ -1,6 +1,6 @@
 # Suivi des fonctionnalités — Moov Connect AI
 
-**Dernière mise à jour :** Phase B, incidents, 31 décembre 2026  
+**Dernière mise à jour :** Phase C en conception, 31 décembre 2026  
 **Règle :** une fonctionnalité n'est « terminée » qu'après test. Une simulation n'est jamais présentée comme une intégration opérateur.
 
 Légende : `terminée` · `en cours` · `non commencée` · `cadrée`
@@ -107,7 +107,7 @@ Non testé sur cette machine d'agent : exécution réelle dans un émulateur And
 | Liste opérateur des tests | terminée | zone, pagination, ni nom ni e-mail |
 | Compte rendu de préparation | terminée | [comptes-rendus/phase-5-preparation.md](comptes-rendus/phase-5-preparation.md) |
 | Pièces jointes API | terminée | 5 Mo, 3 fichiers, MIME réel, magic bytes, limite concurrente, nettoyage disque |
-| Sélecteur de pièces jointes Flutter | différée | explicitement reporté à la Phase 8 ; non disponible sur mobile |
+| Sélecteur de pièces jointes Flutter | en conception | Phase C ; non disponible tant qu'il n'est pas implémenté et testé |
 | Compte rendu Phase 5 | terminée | [comptes-rendus/phase-5.md](comptes-rendus/phase-5.md) |
 
 Les routes de lecture isolée et les politiques existent déjà. La création et le cycle de vie restent en Phase 5.
@@ -148,7 +148,7 @@ Les routes de lecture isolée et les politiques existent déjà. La création et
 | Prédictions expérimentales | non commencée |
 | Assistant conversationnel | non commencée |
 | Évaluation des performances | non commencée |
-| Sélecteur de pièces jointes Flutter | non commencée | différé depuis la Phase 5, décision de Martial |
+| Sélecteur de pièces jointes Flutter | en conception | repris en Phase C ; non disponible tant qu'il n'est pas implémenté et testé |
 
 ## Phase 9 — Intégration et validation
 
