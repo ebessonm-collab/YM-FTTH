@@ -14,7 +14,7 @@ class IncidentPolicy
             return $user->hasPermission(PermissionCatalog::INCIDENTS_READ);
         }
 
-        if ($user->hasPermission(PermissionCatalog::INCIDENTS_READ)) {
+        if ($user->hasPermission(PermissionCatalog::INCIDENTS_READ) || $user->hasPermission(PermissionCatalog::INCIDENTS_READ_ALL)) {
             return true;
         }
 
@@ -25,5 +25,22 @@ class IncidentPolicy
         $zoneId = $user->profile?->geographic_zone_id;
 
         return $zoneId !== null && $incident->geographic_zone_id === $zoneId;
+    }
+
+    public function view(User $user, Incident $incident): bool
+    {
+        if ($user->hasPermission(PermissionCatalog::INCIDENTS_READ_ALL)) {
+            return true;
+        }
+
+        if (! $user->hasPermission(PermissionCatalog::INCIDENTS_READ)) {
+            return false;
+        }
+
+        $zoneId = $user->profile?->geographic_zone_id;
+
+        return $zoneId !== null
+            && $incident->geographic_zone_id !== null
+            && $incident->geographic_zone_id === $zoneId;
     }
 }

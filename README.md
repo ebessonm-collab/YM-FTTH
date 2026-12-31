@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phases 0 à 6 fusionnées. L'audit global de finalisation est fusionné (PR #13). La Phase A clôt la séparation simulé/réel des épisodes d'alerte. Les incidents ne sont pas commencés.
+- **État :** Phases 0 à 6 fusionnées. L'audit global de finalisation est fusionné (PR #13). La Phase A est fusionnée (PR #14). La Phase B est implémentée et en revue sur la PR #15, non fusionnée.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 
@@ -100,7 +100,9 @@ YM-FTTH/
 
 **Audit global — fait :** état du dépôt et plan de finalisation. Voir [docs/15-audit-global-et-plan-de-finalisation.md](docs/15-audit-global-et-plan-de-finalisation.md).
 
-**Phase A — faite dans cette branche, en attente de revue :** nature simulée ou réelle d'un épisode immuable. Un changement de nature clôt l'ancien épisode avec `source_changed`. Un nouvel épisode `a_qualifier` n'est ouvert que si l'autre périmètre satisfait indépendamment les seuils. Si l'autre périmètre reste sous le seuil, aucun nouvel épisode n'est ouvert. Le planificateur reste désactivé par défaut. Voir [docs/comptes-rendus/phase-a.md](docs/comptes-rendus/phase-a.md).
+**Phase A — faite :** nature simulée ou réelle d'un épisode immuable. Un changement de nature clôt l'ancien épisode avec `source_changed`. Un nouvel épisode `a_qualifier` n'est ouvert que si l'autre périmètre satisfait indépendamment les seuils. Si l'autre périmètre reste sous le seuil, aucun nouvel épisode n'est ouvert. Le planificateur reste désactivé par défaut. Voir [docs/comptes-rendus/phase-a.md](docs/comptes-rendus/phase-a.md).
+
+**Phase B — faite dans cette branche, en attente de revue :** cycle de vie des incidents, sans création automatique. L'analyste ne transforme pas d'alerte. Voir [docs/16-conception-incidents-phase-b.md](docs/16-conception-incidents-phase-b.md) et [docs/comptes-rendus/phase-b.md](docs/comptes-rendus/phase-b.md).
 
 Le suivi détaillé est dans [docs/06-suivi-fonctionnalites.md](docs/06-suivi-fonctionnalites.md).
 

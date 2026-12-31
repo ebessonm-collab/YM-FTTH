@@ -44,11 +44,21 @@ class PermissionCatalog
 
     public const INCIDENTS_READ = 'incidents.read';
 
+    public const INCIDENTS_READ_ALL = 'incidents.read.all';
+
     public const INCIDENTS_CREATE_MANUAL = 'incidents.create.manual';
 
     public const INCIDENTS_CREATE_FROM_ALERT = 'incidents.create.from_alert';
 
     public const INCIDENTS_ASSIGN = 'incidents.assign';
+
+    public const INCIDENTS_PUBLISH = 'incidents.publish';
+
+    public const INCIDENTS_TRANSITION = 'incidents.transition';
+
+    public const INCIDENTS_COMMENT = 'incidents.comment';
+
+    public const INCIDENTS_LINK_REPORT = 'incidents.link_report';
 
     public const INCIDENTS_READ_PUBLISHED_ZONE = 'incidents.read.published.zone';
 
@@ -88,9 +98,14 @@ class PermissionCatalog
             self::ALERTS_CONFIRM => 'Confirmer une alerte',
             self::ALERTS_REJECT => 'Rejeter une alerte',
             self::INCIDENTS_READ => 'Lire les incidents opérateur',
+            self::INCIDENTS_READ_ALL => 'Lire les incidents de toutes les zones',
             self::INCIDENTS_CREATE_MANUAL => 'Créer un incident manuellement',
             self::INCIDENTS_CREATE_FROM_ALERT => 'Transformer une alerte en incident',
             self::INCIDENTS_ASSIGN => 'Affecter un incident',
+            self::INCIDENTS_PUBLISH => 'Publier ou dépublier un incident',
+            self::INCIDENTS_TRANSITION => 'Changer le statut d\'un incident',
+            self::INCIDENTS_COMMENT => 'Commenter un incident',
+            self::INCIDENTS_LINK_REPORT => 'Rattacher un signalement à un incident',
             self::INCIDENTS_READ_PUBLISHED_ZONE => 'Lire les incidents publiés de sa zone',
             self::OPERATOR_ACCESS => 'Accéder au dashboard opérateur',
             self::USERS_MANAGE => 'Gérer les utilisateurs',
@@ -129,6 +144,7 @@ class PermissionCatalog
                     self::REPORTS_QUALIFY,
                     self::TESTS_READ_ZONE,
                     self::INCIDENTS_READ,
+                    self::INCIDENTS_COMMENT,
                     self::DIAGNOSIS_READ_ZONE,
                     self::ALERTS_READ,
                     self::ALERTS_READ_ZONE,
@@ -147,7 +163,7 @@ class PermissionCatalog
                     self::ALERTS_READ,
                     self::ALERTS_READ_ZONE,
                     self::INCIDENTS_READ,
-                    self::INCIDENTS_CREATE_FROM_ALERT,
+                    self::INCIDENTS_COMMENT,
                 ],
             ],
             'supervisor' => [
@@ -164,7 +180,12 @@ class PermissionCatalog
                     self::ALERTS_REJECT,
                     self::INCIDENTS_READ,
                     self::INCIDENTS_CREATE_MANUAL,
+                    self::INCIDENTS_CREATE_FROM_ALERT,
                     self::INCIDENTS_ASSIGN,
+                    self::INCIDENTS_PUBLISH,
+                    self::INCIDENTS_TRANSITION,
+                    self::INCIDENTS_COMMENT,
+                    self::INCIDENTS_LINK_REPORT,
                     self::DIAGNOSIS_READ_ZONE,
                 ],
             ],

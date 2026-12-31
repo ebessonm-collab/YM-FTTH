@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\GeographicZone;
 use App\Models\Incident;
+use App\Modules\Incidents\IncidentPresenter;
 use App\Support\ApiResponse;
 use App\Support\PermissionCatalog;
 use Illuminate\Http\JsonResponse;
@@ -31,18 +32,11 @@ class IsolationController extends Controller
         $incidents = Incident::query()
             ->where('geographic_zone_id', $zone->id)
             ->where('is_published', true)
+            ->when(! $zone->is_simulated, fn ($query) => $query->where('is_simulated', false))
             ->orderByDesc('published_at')
             ->get()
             ->filter(fn (Incident $incident) => Gate::forUser($user)->allows('viewPublished', $incident))
-            ->map(fn (Incident $incident) => [
-                'id' => $incident->id,
-                'title' => $incident->title,
-                'status' => $incident->status,
-                'zone_id' => $incident->geographic_zone_id,
-                'published_at' => optional($incident->published_at)?->toIso8601String(),
-                'is_simulated' => $incident->is_simulated,
-                'simulation_label' => $incident->is_simulated ? 'donnee_synthetique_demonstration' : null,
-            ])
+            ->map(fn (Incident $incident) => app(IncidentPresenter::class)->presentPublished($incident))
             ->values();
 
         return ApiResponse::success($incidents);

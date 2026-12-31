@@ -5,10 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Incident extends Model
 {
     use HasUuids;
+
+    public const SIMULATION_NOTICE = 'Simulation — données fictives';
 
     protected $fillable = [
         'geographic_zone_id',
@@ -36,5 +40,25 @@ class Incident extends Model
     public function zone(): BelongsTo
     {
         return $this->belongsTo(GeographicZone::class, 'geographic_zone_id');
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(IncidentComment::class)->orderBy('created_at');
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(IncidentEvent::class)->orderBy('created_at');
+    }
+
+    public function reports(): BelongsToMany
+    {
+        return $this->belongsToMany(UserReport::class, 'incident_reports', 'incident_id', 'user_report_id');
+    }
+
+    public function alerts(): BelongsToMany
+    {
+        return $this->belongsToMany(Alert::class, 'incident_alerts', 'incident_id', 'alert_id');
     }
 }

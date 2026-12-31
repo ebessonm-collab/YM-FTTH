@@ -329,12 +329,16 @@ En mode démonstration, l'assistant peut s'appuyer sur des règles et des mesure
 | POST | `/operator/alerts/{id}/reject` | 6 | Implémenté : motif `reason` obligatoire |
 | POST | `/operator/alerts/{id}/assign` | 7 | Ajout proposé |
 | POST | `/operator/alerts/{id}/comments` | 7 | Ajout proposé |
-| POST | `/operator/alerts/{id}/to-incident` | 7 | Transformation d'une alerte confirmée en incident |
-| GET | `/operator/incidents` | 7 | |
-| POST | `/operator/incidents` | 7 | Création manuelle, distincte de la transformation d'alerte |
-| GET | `/operator/incidents/{id}` | 7 | Ajout proposé |
-| PUT | `/operator/incidents/{id}` | 7 | |
-| POST | `/operator/incidents/{id}/events` | 7 | Ajout proposé, historique |
+| POST | `/operator/alerts/{id}/to-incident` | B | Transformation d'une alerte confirmée en incident |
+| GET | `/operator/incidents` | B | |
+| POST | `/operator/incidents` | B | Création manuelle, distincte de la transformation d'alerte |
+| GET | `/operator/incidents/{id}` | B | |
+| POST | `/operator/incidents/{id}/assign` | B | Attribution à un opérateur actif de la zone |
+| POST | `/operator/incidents/{id}/comments` | B | Commentaire interne |
+| POST | `/operator/incidents/{id}/transition` | B | Transition de statut |
+| POST | `/operator/incidents/{id}/publish` | B | Publication |
+| POST | `/operator/incidents/{id}/unpublish` | B | Dépublication |
+| POST | `/operator/incidents/{id}/reports` | B | Rattachement manuel d'un signalement |
 | GET | `/operator/analytics` | 7 | |
 | GET | `/operator/map` | 7 | Agrégats de zone, pas de coordonnées personnelles par défaut |
 | GET | `/operator/reports` | 5-7 | Ajout proposé pour l'agent support |
@@ -355,16 +359,29 @@ Précision validée par Martial. Les deux actions restent distinctes.
 
 **Transformation d'alerte** — `POST /operator/alerts/{id}/to-incident`
 
-- réservée à l'analyste, après confirmation de l'alerte ;
+- réservée au superviseur et à l'administrateur, après confirmation de l'alerte ;
+- l'analyste ne transforme pas une alerte ; l'agent support non plus ;
 - `origin=alert` ;
 - `source_alert_id` obligatoire ;
 - une alerte non confirmée ne peut pas devenir un incident.
+
+**Écart validé par rapport à la proposition initiale**
+
+`PUT /operator/incidents/{id}` et `POST /operator/incidents/{id}/events` ne sont pas exposés. Les changements passent par des actions dédiées. Le serveur écrit seul `incident_events`.
 
 **Prévention des doublons**
 
 - une alerte ne peut alimenter qu'un seul incident (`source_alert_id` unique, `incident_alerts.alert_id` unique) ;
 - une seconde transformation de la même alerte renvoie `409 conflict` et l'identifiant de l'incident existant ;
 - un incident manuel ne peut pas réutiliser une alerte déjà liée.
+
+**Attribution**
+
+`POST /operator/incidents/{id}/assign` n'accepte qu'un opérateur actif (`operator.access`) ayant accès à la zone de l'incident. Un abonné, un compte inactif ou un opérateur d'une autre zone est refusé en `422`.
+
+**Mise à jour d'une base existante**
+
+`php artisan migrate` applique aussi la migration de données des permissions incidents. `migrate:fresh` ne doit pas être utilisé sur une base déjà peuplée.
 
 ## 9. Administration
 
