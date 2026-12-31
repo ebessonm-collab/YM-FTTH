@@ -5,7 +5,7 @@ Plateforme de diagnostic, de suivi et d'aide à l'analyse de l'expérience de co
 - **Produit :** Moov Connect AI
 - **Dépôt :** [ebessonm-collab/YM-FTTH](https://github.com/ebessonm-collab/YM-FTTH)
 - **Contexte :** Concours Moov Application 2027 — Moov Africa Côte d'Ivoire
-- **État :** Phases 0 à 6 fusionnées. L'audit global de finalisation est fusionné (PR #13). La Phase A clôt la séparation simulé/réel des épisodes d'alerte. Les incidents ne sont pas commencés.
+- **État :** Phases 0 à 6 fusionnées. L'audit global de finalisation est fusionné (PR #13). La Phase A est fusionnée (PR #14). La Phase B est implémentée et en revue sur la PR #15, non fusionnée.
 
 Ce prototype doit fonctionner avec des données de démonstration. Il n'est pas une intégration aux systèmes de Moov Africa. Aucune donnée réelle de l'opérateur n'est inventée ici.
 

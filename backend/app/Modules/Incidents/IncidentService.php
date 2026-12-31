@@ -127,9 +127,18 @@ class IncidentService
     public function assign(User $actor, Incident $incident, int $assigneeId): JsonResponse
     {
         return $this->mutate($actor, $incident, PermissionCatalog::INCIDENTS_ASSIGN, function (Incident $locked) use ($actor, $assigneeId) {
-            $assignee = User::query()->find($assigneeId);
+            $assignee = User::query()->with(['roles.permissions', 'profile'])->find($assigneeId);
             if ($assignee === null) {
                 throw new IncidentRuleException('assignee_missing');
+            }
+            if (! $assignee->isActive()) {
+                throw new IncidentRuleException('assignee_inactive');
+            }
+            if (! $assignee->hasPermission(PermissionCatalog::OPERATOR_ACCESS)) {
+                throw new IncidentRuleException('assignee_not_operator');
+            }
+            if (! $this->canAccessZone($assignee, (string) $locked->geographic_zone_id)) {
+                throw new IncidentRuleException('assignee_out_of_zone');
             }
             $locked->forceFill(['assigned_to' => $assignee->id])->save();
             $this->record($locked, $actor, 'incident_assigned', ['assigned_to' => $assignee->id]);
@@ -328,7 +337,10 @@ class IncidentService
             'report_linked' => ApiResponse::error('conflict', 'Ce signalement est déjà rattaché à un incident.', 409, [
                 'incident_id' => [$exception->incidentId],
             ]),
-            'assignee_missing' => ApiResponse::error('validation_failed', 'Le destinataire est introuvable.', 422),
+            'assignee_missing' => ApiResponse::error('assignee_missing', 'Le destinataire est introuvable.', 422),
+            'assignee_inactive' => ApiResponse::error('assignee_inactive', 'Le destinataire n\'est pas un compte actif.', 422),
+            'assignee_not_operator' => ApiResponse::error('assignee_not_operator', 'Le destinataire doit être un opérateur.', 422),
+            'assignee_out_of_zone' => ApiResponse::error('assignee_out_of_zone', 'Le destinataire n\'a pas accès à la zone de cet incident.', 422),
             default => ApiResponse::error('validation_failed', 'Les données envoyées sont invalides.', 422),
         };
     }

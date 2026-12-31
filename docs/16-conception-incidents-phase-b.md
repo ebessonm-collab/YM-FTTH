@@ -130,8 +130,8 @@ Préfixe `/api/v1`. Auth Sanctum. Réponses d'erreur au format déjà utilisé :
 | POST | `/operator/incidents` | `incidents.create.manual` | Crée un incident manuel |
 | GET | `/operator/incidents` | `incidents.read` | Liste paginée, zone ou global |
 | GET | `/operator/incidents/{id}` | `incidents.read` | Détail opérateur |
-| POST | `/operator/incidents/{id}/assign` | `incidents.assign` | Attribue |
-| POST | `/operator/incidents/{id}/comments` | `incidents.read` | Commentaire interne |
+| POST | `/operator/incidents/{id}/assign` | `incidents.assign` | Attribue à un opérateur actif de la zone |
+| POST | `/operator/incidents/{id}/comments` | `incidents.comment` | Commentaire interne |
 | POST | `/operator/incidents/{id}/transition` | superviseur / admin | Change le statut |
 | POST | `/operator/incidents/{id}/publish` | superviseur / admin | Publie |
 | POST | `/operator/incidents/{id}/unpublish` | superviseur / admin | Dépublie |
@@ -234,3 +234,31 @@ Martial a validé les douze recommandations, avec une précision sur la publicat
 ## 14. Suite
 
 Les décisions du §12 sont validées. L'implémentation suit cette conception. L'écran dashboard reste en Phase D. Flutter reste en Phase C.
+
+## 15. Corrections de revue
+
+### Attribution
+
+`POST /operator/incidents/{id}/assign` n'accepte qu'un utilisateur actif ayant `operator.access` et un accès à la zone de l'incident : même zone de profil, ou `incidents.read.all`. Un abonné, un compte inactif, un utilisateur inexistant ou un opérateur d'une autre zone est refusé en `422`, avec un code explicite (`assignee_not_operator`, `assignee_inactive`, `assignee_missing`, `assignee_out_of_zone`). La réponse n'expose ni nom ni e-mail. L'attribution reste journalisée dans `incident_events` et `AuditLogger`.
+
+### Permissions sur une base existante
+
+`php artisan migrate` seul ne mettait pas à jour les rôles : seul `RolePermissionSeeder` le faisait. La migration `2026_12_31_110000_phase_b_incident_permissions.php` corrige cela.
+
+Procédure pour une base déjà peuplée :
+
+```bash
+cd backend
+php artisan migrate --force
+```
+
+Ne pas lancer `migrate:fresh` sur une base existante. Le seeder reste la source pour une installation neuve et doit rester aligné sur cette migration.
+
+La migration :
+
+- crée si besoin `incidents.read.all`, `incidents.publish`, `incidents.transition`, `incidents.comment`, `incidents.link_report` ;
+- retire `incidents.create.from_alert` à l'analyste ;
+- accorde au superviseur, à l'administrateur, au support et à l'analyste exactement les permissions incidents de la matrice validée ;
+- est idempotente.
+
+`down()` restaure l'état antérieur des rôles, y compris `incidents.create.from_alert` pour l'analyste. Ce droit violait déjà les décisions Phase 6, mais c'était l'état réel avant Phase B. Le retirer dans `down()` ne serait plus un retour à l'état antérieur. Après un rollback, il faut rejouer cette migration avant d'exposer à nouveau la transformation d'alerte.

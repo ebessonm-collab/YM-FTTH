@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\GeographicZone;
 use App\Models\Incident;
 use App\Models\IncidentEvent;
@@ -258,12 +259,109 @@ class IncidentApiTest extends TestCase
         $this->assertSame(1, DB::table('incident_reports')->count());
     }
 
+    public function test_supervisor_assigns_an_incident_to_a_zone_operator(): void
+    {
+        $incident = $this->manualIncident($this->zone, true);
+        $assignee = $this->operator('analyst', $this->zone);
+        Sanctum::actingAs($this->operator('supervisor', $this->zone));
+
+        $this->postJson('/api/v1/operator/incidents/'.$incident->id.'/assign', [
+            'assigned_to' => $assignee->id,
+        ])->assertOk()->assertJsonPath('data.assigned_to', $assignee->id);
+
+        $this->assertSame($assignee->id, $incident->fresh()->assigned_to);
+        $this->assertTrue(IncidentEvent::query()->where('event_type', 'incident_assigned')->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'incident.assigned')->exists());
+    }
+
+    public function test_assignment_refuses_subscriber_foreign_operator_inactive_and_missing_user(): void
+    {
+        $incident = $this->manualIncident($this->zone, true);
+        $subscriber = User::factory()->withRole('subscriber')->create();
+        $subscriber->profile()->update(['geographic_zone_id' => $this->zone->id]);
+        $foreign = $this->operator('analyst', $this->otherZone);
+        $inactive = $this->operator('support_agent', $this->zone);
+        $inactive->forceFill(['status' => 'inactive'])->save();
+        Sanctum::actingAs($this->operator('supervisor', $this->zone));
+
+        $this->postJson('/api/v1/operator/incidents/'.$incident->id.'/assign', [
+            'assigned_to' => $subscriber->id,
+        ])->assertStatus(422)->assertJsonPath('error.code', 'assignee_not_operator');
+
+        $foreignResponse = $this->postJson('/api/v1/operator/incidents/'.$incident->id.'/assign', [
+            'assigned_to' => $foreign->id,
+        ])->assertStatus(422)->assertJsonPath('error.code', 'assignee_out_of_zone');
+        $this->assertStringNotContainsString($foreign->email, $foreignResponse->getContent());
+
+        $this->postJson('/api/v1/operator/incidents/'.$incident->id.'/assign', [
+            'assigned_to' => $inactive->id,
+        ])->assertStatus(422)->assertJsonPath('error.code', 'assignee_inactive');
+
+        $this->postJson('/api/v1/operator/incidents/'.$incident->id.'/assign', [
+            'assigned_to' => 999999,
+        ])->assertStatus(422)->assertJsonPath('error.code', 'assignee_missing');
+
+        $this->assertNull($incident->fresh()->assigned_to);
+    }
+
+    public function test_analyst_and_support_cannot_assign_an_incident(): void
+    {
+        $incident = $this->manualIncident($this->zone, true);
+        $assignee = $this->operator('supervisor', $this->zone);
+
+        Sanctum::actingAs($this->operator('analyst', $this->zone));
+        $this->postJson('/api/v1/operator/incidents/'.$incident->id.'/assign', [
+            'assigned_to' => $assignee->id,
+        ])->assertForbidden();
+
+        Sanctum::actingAs($this->operator('support_agent', $this->zone));
+        $this->postJson('/api/v1/operator/incidents/'.$incident->id.'/assign', [
+            'assigned_to' => $assignee->id,
+        ])->assertForbidden();
+
+        $this->assertNull($incident->fresh()->assigned_to);
+    }
+
     public function test_incident_events_are_append_only(): void
     {
         $this->manualIncident($this->zone, true);
         $event = IncidentEvent::query()->firstOrFail();
         $this->expectException(\RuntimeException::class);
         $event->forceFill(['event_type' => 'altered'])->save();
+    }
+
+    public function test_incident_events_reject_direct_sql_update(): void
+    {
+        $this->manualIncident($this->zone, true);
+        $event = IncidentEvent::query()->firstOrFail();
+
+        try {
+            DB::transaction(function () use ($event): void {
+                DB::update('UPDATE incident_events SET event_type = ? WHERE id = ?', ['changed', $event->id]);
+            });
+            $this->fail('UPDATE SQL aurait dû être rejeté');
+        } catch (\Throwable $exception) {
+            $this->assertStringContainsString('append-only', $exception->getMessage());
+        }
+
+        $this->assertSame('incident_created', $event->fresh()->event_type);
+    }
+
+    public function test_incident_events_reject_direct_sql_delete(): void
+    {
+        $this->manualIncident($this->zone, true);
+        $event = IncidentEvent::query()->firstOrFail();
+
+        try {
+            DB::transaction(function () use ($event): void {
+                DB::delete('DELETE FROM incident_events WHERE id = ?', [$event->id]);
+            });
+            $this->fail('DELETE SQL aurait dû être rejeté');
+        } catch (\Throwable $exception) {
+            $this->assertStringContainsString('append-only', $exception->getMessage());
+        }
+
+        $this->assertTrue(IncidentEvent::query()->whereKey($event->id)->exists());
     }
 
     public function test_correlation_command_does_not_create_an_incident(): void

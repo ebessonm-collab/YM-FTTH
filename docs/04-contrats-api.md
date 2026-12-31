@@ -333,7 +333,7 @@ En mode démonstration, l'assistant peut s'appuyer sur des règles et des mesure
 | GET | `/operator/incidents` | B | |
 | POST | `/operator/incidents` | B | Création manuelle, distincte de la transformation d'alerte |
 | GET | `/operator/incidents/{id}` | B | |
-| POST | `/operator/incidents/{id}/assign` | B | Attribution |
+| POST | `/operator/incidents/{id}/assign` | B | Attribution à un opérateur actif de la zone |
 | POST | `/operator/incidents/{id}/comments` | B | Commentaire interne |
 | POST | `/operator/incidents/{id}/transition` | B | Transition de statut |
 | POST | `/operator/incidents/{id}/publish` | B | Publication |
@@ -374,6 +374,14 @@ Précision validée par Martial. Les deux actions restent distinctes.
 - une alerte ne peut alimenter qu'un seul incident (`source_alert_id` unique, `incident_alerts.alert_id` unique) ;
 - une seconde transformation de la même alerte renvoie `409 conflict` et l'identifiant de l'incident existant ;
 - un incident manuel ne peut pas réutiliser une alerte déjà liée.
+
+**Attribution**
+
+`POST /operator/incidents/{id}/assign` n'accepte qu'un opérateur actif (`operator.access`) ayant accès à la zone de l'incident. Un abonné, un compte inactif ou un opérateur d'une autre zone est refusé en `422`.
+
+**Mise à jour d'une base existante**
+
+`php artisan migrate` applique aussi la migration de données des permissions incidents. `migrate:fresh` ne doit pas être utilisé sur une base déjà peuplée.
 
 ## 9. Administration
 

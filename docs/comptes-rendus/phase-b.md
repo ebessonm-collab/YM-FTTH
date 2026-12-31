@@ -11,13 +11,16 @@ Implémenter le cycle de vie des incidents, séparé des alertes, sans création
 - `incidents.create.from_alert` retiré à l'analyste.
 - Incident simulé publiable seulement dans une zone de démonstration, avec le libellé `Simulation — données fictives`.
 - Historique `incident_events` append-only et `AuditLogger`.
+- Attribution limitée à un opérateur actif de la zone de l'incident.
+- Migration de données pour aligner les permissions d'une base déjà peuplée.
 - Écran dashboard reporté en Phase D. Flutter non modifié.
 
 ## 3. Fichiers
 
 - migration `2026_12_31_100000_phase_b_incident_lifecycle.php`
+- migration `2026_12_31_110000_phase_b_incident_permissions.php`
 - permissions, policy, service, contrôleur, routes
-- tests `IncidentApiTest`, `IncidentConcurrencyTest`, `IncidentMigrationRollbackTest`
+- tests `IncidentApiTest`, `IncidentConcurrencyTest`, `IncidentMigrationRollbackTest`, `IncidentPermissionMigrationTest`
 - `docs/04`, `docs/06`, `docs/15`, `docs/16`, `README.md`
 
 ## 4. Commandes
@@ -31,13 +34,20 @@ cd web-dashboard && npm run test:unit -- --run
 cd web-dashboard && npm run build
 ```
 
+Mise à jour d'une base existante, sans `migrate:fresh` :
+
+```bash
+cd backend
+php artisan migrate --force
+```
+
 ## 5. Tests
 
-Permissions par rôle, isolation, transitions, alerte non confirmée, double transformation, concurrence, simulé/réel, refus de publication en zone réelle, dépublication à la clôture, rattachement des signalements, lecture publiée, aucune création automatique, rollback de migration.
+Permissions par rôle, isolation, transitions, alerte non confirmée, double transformation, concurrence, simulé/réel, refus de publication en zone réelle, dépublication à la clôture, rattachement des signalements, lecture publiée, aucune création automatique, rollback de migration, attribution, trigger SQL append-only, migration des permissions sur l'ancien catalogue, idempotence.
 
 ## 6. Résultats
 
-- `php artisan test` : 226 tests, 1173 assertions, tous verts
+- `php artisan test` : 235 tests, 1216 assertions, tous verts
 - `go test ./... -count=1` : 18 tests verts
 - `flutter analyze` : aucun problème
 - `flutter test` : 7 tests verts
@@ -46,11 +56,13 @@ Permissions par rôle, isolation, transitions, alerte non confirmée, double tra
 
 ## 7. Problèmes
 
-Le catalogue donnait encore la transformation à l'analyste. Le libellé public des incidents publiés n'était pas celui des alertes.
+Le catalogue donnait encore la transformation à l'analyste. Le libellé public des incidents publiés n'était pas celui des alertes. L'attribution acceptait n'importe quel utilisateur existant. `migrate` seul ne mettait pas à jour les rôles d'une base déjà peuplée.
 
 ## 8. Solutions
 
-Permissions réalignées sur les décisions validées. Libellé public aligné sur `Simulation — données fictives`. Publication simulée limitée aux zones de démonstration.
+Permissions réalignées sur les décisions validées, y compris par migration de données. Libellé public aligné sur `Simulation — données fictives`. Publication simulée limitée aux zones de démonstration. Attribution refusée pour un abonné, un compte inactif ou un opérateur hors zone.
+
+`down()` de la migration de permissions restaure l'ancien catalogue, y compris `incidents.create.from_alert` pour l'analyste, parce que c'était l'état réel avant Phase B. Après un rollback, il faut rejouer la migration avant d'exposer à nouveau la transformation.
 
 ## 9. Limites
 
